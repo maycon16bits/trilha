@@ -195,7 +195,7 @@ describe("Invitation.toJSON", () => {
       invitedBy: staffId.toString(),
       usedAt: null,
       revokedAt: null,
-      userId: undefined,
+      userId: null,
       createdAt: NOW,
       expiresAt: EXPIRES_AT,
     });

@@ -154,7 +154,7 @@ export class Invitation extends BaseEntity<InvitationProps> {
       expiresAt: this.props.expiresAt,
       usedAt: this.props.usedAt,
       revokedAt: this.props.revokedAt,
-      userId: this.props.userId?.toString(),
+      userId: this.props.userId?.toString() ?? null,
       createdAt: this.props.createdAt,
     };
   }
