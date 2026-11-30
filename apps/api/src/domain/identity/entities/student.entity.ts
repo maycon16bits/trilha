@@ -210,15 +210,10 @@ export class Student extends BaseEntity<StudentProps> {
       schoolSituation: this.props.schoolSituation,
       schoolType: this.props.schoolType,
       approvalStatus: this.props.approvalStatus,
-      decidedBy: this.props.decidedBy,
+      decidedBy: this.props.decidedBy?.toString(),
       decidedAt: this.props.decidedAt,
       rejectionReason: this.props.rejectionReason,
-      emergencyContact: {
-        name: this.props.emergencyContact.name,
-        relationship: this.props.emergencyContact.relationship,
-        phone: this.props.emergencyContact.phone.value,
-        isGuardian: this.props.emergencyContact.isGuardian,
-      },
+      emergencyContact: this.props.emergencyContact.toJSON(),
       createdAt: this.props.createdAt,
       updatedAt: this.props.updatedAt,
     };
