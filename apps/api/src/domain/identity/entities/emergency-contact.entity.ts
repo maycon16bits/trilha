@@ -70,7 +70,7 @@ export class EmergencyContact extends BaseEntity<EmergencyContactProps> {
   private static required(label: string, value: string, max: number): string {
     const trimmed = value.trim();
     if (trimmed.length === 0 || trimmed.length > max) {
-      throw new InvalidEmergencyContactError(`O campo ${label} do responsável deve ter entre 1 e ${max} caracteres`);
+      throw new InvalidEmergencyContactError(`O campo ${label} do contato deve ter entre 1 e ${max} caracteres`);
     }
     return trimmed;
   }
