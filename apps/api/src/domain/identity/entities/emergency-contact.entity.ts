@@ -26,8 +26,6 @@ export class EmergencyContact extends BaseEntity<EmergencyContactProps> {
   }
 
   static create(input: CreateEmergencyContactInput): EmergencyContact {
-    // console.log("telefone: ", input.phone);
-
     return new EmergencyContact({
       name: EmergencyContact.required("nome", input.name, EmergencyContact.NAME_MAX_LENGTH),
       phone: Phone.create(input.phone),
