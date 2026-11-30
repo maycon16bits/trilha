@@ -111,7 +111,7 @@ describe("Student.create", () => {
     expect(student.emergencyContact).toBeInstanceOf(EmergencyContact);
     expect(student.emergencyContact.name).toBe("Maria da Silva");
     expect(student.emergencyContact.relationship).toBe("Mãe");
-    expect(student.emergencyContact.phone).toBe("81999998888");
+    expect(student.emergencyContact.phone.value).toBe("81999998888");
     expect(student.emergencyContact.isGuardian).toBe(true);
   });
 
@@ -272,7 +272,7 @@ describe("Student.restore and copies", () => {
 
 describe("Student.toJSON", () => {
   it("includes the emergency contact without internal props", () => {
-    const json = JSON.parse(JSON.stringify(makeStudent()));
+    const json = makeStudent().toJSON();
 
     expect(json.emergencyContact).toEqual({
       name: "Maria da Silva",

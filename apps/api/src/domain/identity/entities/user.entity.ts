@@ -4,7 +4,7 @@ import { BaseEntity } from "../../shared/base-entity";
 import { UniqueEntityId } from "../../shared/unique-entity-id";
 import { UserRole } from "../enums/user-role.enum";
 import { UserStatus } from "../enums/user-status.enum";
-import { Email } from "../value-objects";
+import { Email, Phone } from "../value-objects";
 
 export interface UserProps {
   name: string;
@@ -12,15 +12,17 @@ export interface UserProps {
   passwordHash: string;
   role: UserRole;
   status: UserStatus;
+  phone: Phone;
   createdAt: Date;
   updatedAt: Date;
 }
 
 export interface CreateUserInput {
   name: string;
-  email: Email;
+  email: string;
   passwordHash: string;
   role: UserRole;
+  phone: string;
 }
 
 export class User extends BaseEntity<UserProps> {
@@ -37,8 +39,9 @@ export class User extends BaseEntity<UserProps> {
 
     return new User({
       name,
-      email: input.email,
+      email: Email.create(input.email),
       passwordHash: input.passwordHash,
+      phone: Phone.create(input.phone),
       role: input.role,
       status: UserStatus.ACTIVE,
       createdAt: new Date(now),
@@ -73,6 +76,10 @@ export class User extends BaseEntity<UserProps> {
     return this.props.role;
   }
 
+  get phone(): Phone {
+    return this.props.phone;
+  }
+
   get status(): UserStatus {
     return this.props.status;
   }
@@ -100,6 +107,7 @@ export class User extends BaseEntity<UserProps> {
       email: this.props.email.value,
       role: this.props.role,
       status: this.props.status,
+      phone: this.props.phone.value,
       createdAt: this.props.createdAt,
       updatedAt: this.props.updatedAt,
     };

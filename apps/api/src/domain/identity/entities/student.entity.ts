@@ -213,7 +213,12 @@ export class Student extends BaseEntity<StudentProps> {
       decidedBy: this.props.decidedBy,
       decidedAt: this.props.decidedAt,
       rejectionReason: this.props.rejectionReason,
-      emergencyContact: this.props.emergencyContact,
+      emergencyContact: {
+        name: this.props.emergencyContact.name,
+        relationship: this.props.emergencyContact.relationship,
+        phone: this.props.emergencyContact.phone.value,
+        isGuardian: this.props.emergencyContact.isGuardian,
+      },
       createdAt: this.props.createdAt,
       updatedAt: this.props.updatedAt,
     };

@@ -1,5 +1,6 @@
 import { InvalidEmergencyContactError } from "../../errors";
 import { UniqueEntityId } from "../../shared/unique-entity-id";
+import { Phone } from "../value-objects";
 import { CreateEmergencyContactInput, EmergencyContact } from "./emergency-contact.entity";
 
 const validInput = (overrides: Partial<CreateEmergencyContactInput> = {}): CreateEmergencyContactInput => ({
@@ -16,7 +17,7 @@ describe("EmergencyContact.create", () => {
 
     expect(contact.name).toBe("Maria da Silva");
     expect(contact.relationship).toBe("Mãe");
-    expect(contact.phone).toBe("81999998888");
+    expect(contact.phone.value).toBe("81999998888");
     expect(contact.isGuardian).toBe(true);
   });
 
@@ -39,13 +40,12 @@ describe("EmergencyContact.create", () => {
 
     expect(contact.name).toBe("Maria");
     expect(contact.relationship).toBe("Mãe");
-    expect(contact.phone).toBe("81999998888");
+    expect(contact.phone.value).toBe("81999998888");
   });
 
   describe.each([
     ["name", 150],
     ["relationship", 50],
-    ["phone", 20],
   ] as const)("field %s", (field, max) => {
     it("rejects empty and blank values", () => {
       expect(() => EmergencyContact.create(validInput({ [field]: "" }))).toThrow(InvalidEmergencyContactError);
@@ -69,7 +69,6 @@ describe("EmergencyContact.create", () => {
   it("names the invalid field in the error message", () => {
     expect(() => EmergencyContact.create(validInput({ name: "" }))).toThrow(/nome/);
     expect(() => EmergencyContact.create(validInput({ relationship: "" }))).toThrow(/parentesco/);
-    expect(() => EmergencyContact.create(validInput({ phone: "" }))).toThrow(/contato/);
   });
 });
 
@@ -78,7 +77,7 @@ describe("EmergencyContact.restore", () => {
     const id = new UniqueEntityId();
 
     const contact = EmergencyContact.restore(
-      { name: "Maria", relationship: "Mãe", phone: "81999998888", isGuardian: true },
+      { name: "Maria", relationship: "Mãe", phone: Phone.create("81999998888"), isGuardian: true },
       id,
     );
 
@@ -87,7 +86,7 @@ describe("EmergencyContact.restore", () => {
 
   it("does not revalidate data that already came from the database", () => {
     const contact = EmergencyContact.restore(
-      { name: "", relationship: "Mãe", phone: "81999998888", isGuardian: false },
+      { name: "", relationship: "Mãe", phone: Phone.create("81999998888"), isGuardian: false },
       new UniqueEntityId(),
     );
 
@@ -99,7 +98,7 @@ describe("EmergencyContact.toJSON", () => {
   it("exposes only the public fields, without internal props", () => {
     const contact = EmergencyContact.create(validInput());
 
-    const json = JSON.parse(JSON.stringify(contact));
+    const json = contact.toJSON();
 
     expect(json).toEqual({
       name: "Maria da Silva",

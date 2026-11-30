@@ -3,7 +3,7 @@ import { InvalidUserError } from "../../errors/invalid-user.error";
 import { UniqueEntityId } from "../../shared/unique-entity-id";
 import { UserRole } from "../enums/user-role.enum";
 import { UserStatus } from "../enums/user-status.enum";
-import { Email } from "../value-objects";
+import { Email, Phone } from "../value-objects";
 import { User, UserProps } from "./user.entity";
 
 const NOW = new Date("2026-11-23T12:00:00.000Z");
@@ -14,9 +14,10 @@ function makeUser(overrides: { name?: string; passwordHash?: string } = {}) {
   return User.create(
     {
       name: overrides.name ?? "Maria Souza",
-      email: Email.create("maria@exemplo.com"),
+      email: "maria@exemplo.com",
       passwordHash: overrides.passwordHash ?? HASH,
       role: UserRole.STUDENT,
+      phone: "81999999999",
     },
     NOW,
   );
@@ -69,9 +70,10 @@ describe("User.create", () => {
     const user = User.create(
       {
         name: "Maria",
-        email: Email.create("maria@exemplo.com"),
+        email: "maria@exemplo.com",
         passwordHash: HASH,
         role: UserRole.STUDENT,
+        phone: "81999999999",
       },
       now,
     );
@@ -89,6 +91,7 @@ describe("User.restore", () => {
     passwordHash: HASH,
     role: UserRole.TEACHER,
     status: UserStatus.INACTIVE,
+    phone: Phone.create("81999999999"),
     createdAt: new Date("2026-01-01T00:00:00.000Z"),
     updatedAt: new Date("2026-02-01T00:00:00.000Z"),
   };

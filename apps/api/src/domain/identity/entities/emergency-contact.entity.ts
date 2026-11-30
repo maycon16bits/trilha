@@ -1,11 +1,12 @@
 import { InvalidEmergencyContactError } from "../../errors";
 import { BaseEntity } from "../../shared/base-entity";
 import { UniqueEntityId } from "../../shared/unique-entity-id";
+import { Phone } from "../value-objects";
 
 export interface EmergencyContactProps {
   name: string;
   relationship: string;
-  phone: string;
+  phone: Phone;
   isGuardian: boolean;
 }
 
@@ -19,16 +20,17 @@ export interface CreateEmergencyContactInput {
 export class EmergencyContact extends BaseEntity<EmergencyContactProps> {
   private static readonly NAME_MAX_LENGTH = 150;
   private static readonly RELATIONSHIP_MAX_LENGTH = 50;
-  private static readonly PHONE_MAX_LENGTH = 20;
 
   private constructor(props: EmergencyContactProps, id?: UniqueEntityId) {
     super(props, id);
   }
 
   static create(input: CreateEmergencyContactInput): EmergencyContact {
+    // console.log("telefone: ", input.phone);
+
     return new EmergencyContact({
       name: EmergencyContact.required("nome", input.name, EmergencyContact.NAME_MAX_LENGTH),
-      phone: EmergencyContact.required("contato", input.phone, EmergencyContact.PHONE_MAX_LENGTH),
+      phone: Phone.create(input.phone),
       relationship: EmergencyContact.required(
         "parentesco",
         input.relationship,
@@ -50,7 +52,7 @@ export class EmergencyContact extends BaseEntity<EmergencyContactProps> {
     return this.props.relationship;
   }
 
-  get phone(): string {
+  get phone(): Phone {
     return this.props.phone;
   }
 
@@ -62,9 +64,9 @@ export class EmergencyContact extends BaseEntity<EmergencyContactProps> {
     return {
       name: this.props.name,
       relationship: this.props.relationship,
-      phone: this.props.phone,
+      phone: this.props.phone.value,
       isGuardian: this.props.isGuardian,
-    }
+    };
   }
 
   private static required(label: string, value: string, max: number): string {
