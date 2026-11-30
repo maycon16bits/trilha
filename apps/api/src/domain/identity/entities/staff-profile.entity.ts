@@ -3,19 +3,18 @@ import { BaseEntity } from "../../shared/base-entity";
 import { UniqueEntityId } from "../../shared/unique-entity-id";
 
 export interface StaffProfileProps {
-  qualification: string | null; // formação (D18: campos a confirmar)
-  hiredAt: Date | null; // DATE
+  qualification: string | null;
+  hiredAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
 
 export interface CreateStaffProfileInput {
-  userId: UniqueEntityId; // tem o mesmo id do usuário
+  userId: UniqueEntityId;
   qualification?: string | null;
   hiredAt?: Date | null;
 }
 
-// Perfil de professor e coordenação. Os campos dependem da D18.
 export class StaffProfile extends BaseEntity<StaffProfileProps> {
   static readonly QUALIFICATION_MAX_LENGTH = 150;
 
@@ -71,7 +70,7 @@ export class StaffProfile extends BaseEntity<StaffProfileProps> {
 
   toJSON() {
     return {
-      id: this.id,
+      id: this.id.toString(),
       qualification: this.props.qualification,
       hiredAt: this.props.hiredAt,
       createdAt: this.props.createdAt,

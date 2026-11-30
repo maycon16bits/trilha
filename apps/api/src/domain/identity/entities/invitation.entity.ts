@@ -26,7 +26,7 @@ export interface CreateInvitationInput {
   phone: Phone;
   tokenHash: string;
   invitedBy: UniqueEntityId;
-  expiresAt: Date; // a validade vem de configuração (D23), não da entidade
+  expiresAt: Date;
 }
 
 const ALLOWED_ROLES: readonly UserRole[] = [UserRole.STUDENT, UserRole.TEACHER];
@@ -87,7 +87,6 @@ export class Invitation extends BaseEntity<InvitationProps> {
     return this.props.phone;
   }
 
-  // Necessário para o repositório gravar; nunca sai em toJSON.
   get tokenHash(): string {
     return this.props.tokenHash;
   }
@@ -116,8 +115,6 @@ export class Invitation extends BaseEntity<InvitationProps> {
     return new Date(this.props.createdAt);
   }
 
-  // Estado derivado. Precedência: usado > revogado > expirado > aberto.
-  // No instante exato de expires_at o convite JÁ está expirado.
   statusAt(now: Date): InvitationStatus {
     if (this.props.usedAt) {
       return InvitationStatus.USED;
@@ -144,10 +141,9 @@ export class Invitation extends BaseEntity<InvitationProps> {
     this.props.revokedAt = new Date(now);
   }
 
-  // Sem tokenHash: o hash não precisa aparecer em nenhuma resposta.
   toJSON() {
     return {
-      id: this.id,
+      id: this.id.toString(),
       role: this.props.role,
       email: this.props.email.value,
       phone: this.props.phone.value,

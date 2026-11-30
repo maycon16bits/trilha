@@ -203,7 +203,7 @@ export class Student extends BaseEntity<StudentProps> {
 
   toJSON() {
     return {
-      id: this.id,
+      id: this.id.toString(),
       birthDate: this.props.birthDate,
       educationLevel: this.props.educationLevel,
       schoolName: this.props.schoolName,

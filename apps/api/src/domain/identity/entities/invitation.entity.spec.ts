@@ -86,7 +86,6 @@ describe("Invitation.statusAt", () => {
   });
 });
 
-// Tabela: cada estado × cada ação.
 type Setup = () => { invitation: Invitation; at: Date };
 const AFTER_EXPIRY = new Date("2026-12-03T00:00:00.000Z");
 

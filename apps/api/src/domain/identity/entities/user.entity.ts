@@ -102,7 +102,7 @@ export class User extends BaseEntity<UserProps> {
 
   toJSON() {
     return {
-      id: this.id,
+      id: this.id.toString(),
       name: this.props.name,
       email: this.props.email.value,
       role: this.props.role,
