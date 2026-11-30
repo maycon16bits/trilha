@@ -2,7 +2,7 @@ export * from "./bad-request.error";
 export * from "./base.error";
 export * from "./conflict.error";
 export * from "./invalid-email.error";
-export * from "./invalid-guardian.error";
+export * from "./invalid-emergency-contact.error";
 export * from "./invalid-invitation.error";
 export * from "./invalid-phone.error";
 export * from "./invalid-staff-profile.error";

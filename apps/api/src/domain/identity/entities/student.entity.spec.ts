@@ -1,24 +1,43 @@
+import { InvalidEmergencyContactError } from "../../errors/invalid-emergency-contact.error";
 import { InvalidStatusTransitionError } from "../../errors/invalid-status-transition.error";
 import { InvalidStudentError } from "../../errors/invalid-student.error";
 import { UniqueEntityId } from "../../shared/unique-entity-id";
 import { ApprovalStatus, EducationLevel, SchoolSituation, SchoolType } from "../enums";
+import { EmergencyContact } from "./emergency-contact.entity";
 import { CreateStudentInput, Student } from "./student.entity";
 
-// 12:00 em Recife (UTC-3). Nenhum teste usa a data real.
 const NOW = new Date("2026-11-25T15:00:00.000Z");
 const LATER = new Date("2026-11-26T15:00:00.000Z");
 const APPROVER = new UniqueEntityId();
 
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
+const todayInRecife = (instant: Date) =>
+  day(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Recife" }).format(instant));
+
+const addDays = (date: Date, days: number) => {
+  const result = new Date(date);
+  result.setUTCDate(result.getUTCDate() + days);
+  return result;
+};
+
+const bornYearsAgo = (years: number, instant: Date = NOW, dayOffset = 0) => {
+  const birth = todayInRecife(instant);
+  birth.setUTCFullYear(birth.getUTCFullYear() - years);
+  return addDays(birth, dayOffset);
+};
+
+const DEFAULT_BIRTH_DATE = bornYearsAgo(17);
+
 function makeInput(overrides: Partial<CreateStudentInput> = {}): CreateStudentInput {
   return {
     userId: new UniqueEntityId(),
-    birthDate: day("2008-03-10"),
+    birthDate: DEFAULT_BIRTH_DATE,
     educationLevel: EducationLevel.HIGH_SCHOOL_3,
     schoolName: "Escola Estadual Central",
     schoolSituation: SchoolSituation.STUDYING,
     schoolType: SchoolType.PUBLIC,
+    emergencyContact: { name: "Maria da Silva", relationship: "Mãe", phone: "81999998888", isGuardian: true },
     ...overrides,
   };
 }
@@ -62,81 +81,97 @@ describe("Student.create", () => {
   });
 
   it("rejects a birth date in the future", () => {
-    expect(() => makeStudent({ birthDate: day("2026-11-26") })).toThrow(InvalidStudentError);
+    const tomorrow = addDays(todayInRecife(NOW), 1);
+
+    expect(() => makeStudent({ birthDate: tomorrow })).toThrow(InvalidStudentError);
   });
 
   it("accepts a birth date equal to today (Recife)", () => {
-    expect(() => makeStudent({ birthDate: day("2026-11-25") })).not.toThrow();
+    expect(() => makeStudent({ birthDate: todayInRecife(NOW) })).not.toThrow();
   });
 
   it("uses the Recife day, not UTC, to decide what is 'future'", () => {
-    // 01:00 UTC de 26/11 ainda é 22:00 de 25/11 em Recife.
     const lateNight = new Date("2026-11-26T01:00:00.000Z");
 
-    expect(() => makeStudent({ birthDate: day("2026-11-25") }, lateNight)).not.toThrow();
-    expect(() => makeStudent({ birthDate: day("2026-11-26") }, lateNight)).toThrow(InvalidStudentError);
+    const todayRecife = todayInRecife(lateNight);
+    const todayUtc = day(lateNight.toISOString().slice(0, 10));
+
+    expect(todayUtc.getTime()).toBeGreaterThan(todayRecife.getTime()); // o cenário só vale se UTC já virou o dia
+    expect(() => makeStudent({ birthDate: todayRecife }, lateNight)).not.toThrow();
+    expect(() => makeStudent({ birthDate: todayUtc }, lateNight)).toThrow(InvalidStudentError);
   });
 
   it("rejects an invalid date", () => {
     expect(() => makeStudent({ birthDate: new Date("abc") })).toThrow(InvalidStudentError);
   });
 
-  it("creates the guardian inside the aggregate, consent = now", () => {
-    const student = makeStudent({
-      guardian: {
-        name: "Ana",
-        relationship: "Mãe",
-        contact: "81999998888",
-        policyVersion: "2026-01",
-      },
-    });
+  it("creates the emergency contact from the input", () => {
+    const student = makeStudent();
 
-    expect(student.guardian?.name).toBe("Ana");
-    expect(student.guardian?.consentedAt).toEqual(NOW);
+    expect(student.emergencyContact).toBeInstanceOf(EmergencyContact);
+    expect(student.emergencyContact.name).toBe("Maria da Silva");
+    expect(student.emergencyContact.relationship).toBe("Mãe");
+    expect(student.emergencyContact.phone).toBe("81999998888");
+    expect(student.emergencyContact.isGuardian).toBe(true);
+  });
+
+  it("rejects an invalid emergency contact", () => {
+    const emergencyContact = { name: "", relationship: "Mãe", phone: "81999998888", isGuardian: true };
+
+    expect(() => makeStudent({ emergencyContact })).toThrow(InvalidEmergencyContactError);
+  });
+
+  it("accepts a contact that is not the guardian", () => {
+    const emergencyContact = { name: "Ana", relationship: "Tia", phone: "81999998888", isGuardian: false };
+
+    expect(makeStudent({ emergencyContact }).emergencyContact.isGuardian).toBe(false);
   });
 
   it("does not require a guardian for a minor while D24 is open", () => {
-    expect(() => makeStudent({ birthDate: day("2012-01-01") })).not.toThrow();
+    const emergencyContact = { name: "Ana", relationship: "Tia", phone: "81999998888", isGuardian: false };
+
+    expect(() => makeStudent({ birthDate: bornYearsAgo(10), emergencyContact })).not.toThrow();
   });
 });
 
 describe("Student.ageAt", () => {
-  const ageOn = (birth: string, reference: Date) =>
-    makeStudent({ birthDate: day(birth) }, new Date("2026-01-01T15:00:00Z")).ageAt(reference);
+  const ageOn = (birthDate: Date, reference: Date) =>
+    makeStudent({ birthDate }, new Date("2026-01-01T15:00:00Z")).ageAt(reference);
 
   it("is 17 on the day before the 18th birthday (17 years and 364 days)", () => {
-    expect(ageOn("2008-11-26", NOW)).toBe(17);
+    expect(ageOn(bornYearsAgo(18, NOW, 1), NOW)).toBe(17);
   });
 
   it("is 18 on the exact birthday", () => {
-    expect(ageOn("2008-11-25", NOW)).toBe(18);
+    expect(ageOn(bornYearsAgo(18), NOW)).toBe(18);
   });
 
   it("is 18 the day after the birthday", () => {
-    expect(ageOn("2008-11-24", NOW)).toBe(18);
+    expect(ageOn(bornYearsAgo(18, NOW, -1), NOW)).toBe(18);
   });
 
   it("uses the Recife calendar day, not UTC", () => {
-    // 22:00 de 25/11 em Recife (já 26/11 em UTC): ainda não fez 18.
     const lateNight = new Date("2026-11-26T01:00:00.000Z");
 
-    expect(ageOn("2008-11-26", lateNight)).toBe(17);
+    const birth = bornYearsAgo(18, lateNight, 1);
+
+    expect(ageOn(birth, lateNight)).toBe(17);
   });
 
   it("handles a Feb 29 birthday: counts the year only on Mar 1 in non-leap years", () => {
-    expect(ageOn("2004-02-29", new Date("2026-02-28T15:00:00Z"))).toBe(21);
-    expect(ageOn("2004-02-29", new Date("2026-03-01T15:00:00Z"))).toBe(22);
+    expect(ageOn(day("2004-02-29"), new Date("2026-02-28T15:00:00Z"))).toBe(21);
+    expect(ageOn(day("2004-02-29"), new Date("2026-03-01T15:00:00Z"))).toBe(22);
   });
 
   it("handles a Feb 29 birthday in a leap year", () => {
-    expect(ageOn("2004-02-29", new Date("2028-02-29T15:00:00Z"))).toBe(24);
+    expect(ageOn(day("2004-02-29"), new Date("2028-02-29T15:00:00Z"))).toBe(24);
   });
 });
 
 describe("Student.isMinor", () => {
   it("is true at 17 years and 364 days and false at 18", () => {
-    const seventeen = makeStudent({ birthDate: day("2008-11-26") });
-    const eighteen = makeStudent({ birthDate: day("2008-11-25") });
+    const seventeen = makeStudent({ birthDate: bornYearsAgo(18, NOW, 1) });
+    const eighteen = makeStudent({ birthDate: bornYearsAgo(18) });
 
     expect(seventeen.isMinor(NOW)).toBe(true);
     expect(eighteen.isMinor(NOW)).toBe(false);
@@ -207,7 +242,12 @@ describe("Student.restore and copies", () => {
         decidedBy: APPROVER,
         decidedAt: NOW,
         rejectionReason: "motivo",
-        guardian: null,
+        emergencyContact: EmergencyContact.create({
+          name: "Maria",
+          relationship: "Mãe",
+          phone: "81999998888",
+          isGuardian: true,
+        }),
         createdAt: NOW,
         updatedAt: NOW,
       },
@@ -216,6 +256,7 @@ describe("Student.restore and copies", () => {
 
     expect(student.id.equals(id)).toBe(true);
     expect(student.approvalStatus).toBe(ApprovalStatus.REJECTED);
+    expect(student.emergencyContact.name).toBe("Maria");
   });
 
   it("returns copies of the dates", () => {
@@ -224,7 +265,20 @@ describe("Student.restore and copies", () => {
     student.birthDate.setFullYear(1900);
     student.createdAt.setFullYear(1900);
 
-    expect(student.birthDate).toEqual(day("2008-03-10"));
+    expect(student.birthDate).toEqual(DEFAULT_BIRTH_DATE);
     expect(student.createdAt).toEqual(NOW);
+  });
+});
+
+describe("Student.toJSON", () => {
+  it("includes the emergency contact without internal props", () => {
+    const json = JSON.parse(JSON.stringify(makeStudent()));
+
+    expect(json.emergencyContact).toEqual({
+      name: "Maria da Silva",
+      relationship: "Mãe",
+      phone: "81999998888",
+      isGuardian: true,
+    });
   });
 });
