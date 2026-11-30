@@ -12,7 +12,7 @@ const EXPIRES_AT = new Date("2026-12-02T15:00:00.000Z"); // 7 dias
 const HASH = "a".repeat(64);
 const USER_ID = new UniqueEntityId();
 
-function make(overrides: Partial<CreateInvitationInput> = {}) {
+function make(overrides: Partial<CreateInvitationInput> = {}, id?: UniqueEntityId) {
   return Invitation.create(
     {
       role: UserRole.STUDENT,
@@ -24,6 +24,7 @@ function make(overrides: Partial<CreateInvitationInput> = {}) {
       ...overrides,
     },
     NOW,
+    id,
   );
 }
 
@@ -177,5 +178,26 @@ describe("Invitation.restore", () => {
 
     expect(invitation.id.equals(id)).toBe(true);
     expect(invitation.statusAt(NOW)).toBe(InvitationStatus.USED);
+  });
+});
+
+describe("Invitation.toJSON", () => {
+  it("includes the invitation without internal props", () => {
+    const staffId = new UniqueEntityId();
+    const invitationId = new UniqueEntityId();
+    const json = make({ invitedBy: staffId }, invitationId).toJSON();
+
+    expect(json).toEqual({
+      id: invitationId.toString(),
+      role: UserRole.STUDENT,
+      email: "maria@exemplo.com",
+      phone: "81999998888",
+      invitedBy: staffId.toString(),
+      usedAt: null,
+      revokedAt: null,
+      userId: undefined,
+      createdAt: NOW,
+      expiresAt: EXPIRES_AT,
+    });
   });
 });

@@ -52,3 +52,18 @@ describe("StaffProfile.create", () => {
     expect(profile.hiredAt).toEqual(new Date("2020-02-03"));
   });
 });
+
+describe("StaffProfile.toJSON", () => {
+  it("includes the staff profile without internal props", () => {
+    const userId = new UniqueEntityId();
+    const staffProfile = StaffProfile.create({ userId }, NOW);
+
+    expect(staffProfile.toJSON()).toEqual({
+      id: userId.toString(),
+      qualification: null,
+      hiredAt: null,
+      createdAt: NOW,
+      updatedAt: NOW,
+    });
+  });
+});

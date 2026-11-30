@@ -97,10 +97,9 @@ describe("EmergencyContact.restore", () => {
 describe("EmergencyContact.toJSON", () => {
   it("exposes only the public fields, without internal props", () => {
     const contact = EmergencyContact.create(validInput());
+    const emergencyContacactInJson = contact.toJSON();
 
-    const json = contact.toJSON();
-
-    expect(json).toEqual({
+    expect(emergencyContacactInJson).toEqual({
       name: "Maria da Silva",
       relationship: "Mãe",
       phone: "81999998888",
