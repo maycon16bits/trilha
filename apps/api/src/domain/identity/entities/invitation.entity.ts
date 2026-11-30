@@ -37,7 +37,7 @@ export class Invitation extends BaseEntity<InvitationProps> {
     super(props, id);
   }
 
-  static create(input: CreateInvitationInput, now: Date): Invitation {
+  static create(input: CreateInvitationInput, now: Date, id?: UniqueEntityId): Invitation {
     if (!ALLOWED_ROLES.includes(input.role)) {
       throw new InvalidInvitationError("Só é possível convidar aluno ou professor");
     }
@@ -48,18 +48,21 @@ export class Invitation extends BaseEntity<InvitationProps> {
       throw new InvalidInvitationError("A validade do convite deve estar no futuro");
     }
 
-    return new Invitation({
-      role: input.role,
-      email: input.email,
-      phone: input.phone,
-      tokenHash: input.tokenHash,
-      invitedBy: input.invitedBy,
-      expiresAt: new Date(input.expiresAt),
-      usedAt: null,
-      revokedAt: null,
-      userId: null,
-      createdAt: new Date(now),
-    });
+    return new Invitation(
+      {
+        role: input.role,
+        email: input.email,
+        phone: input.phone,
+        tokenHash: input.tokenHash,
+        invitedBy: input.invitedBy,
+        expiresAt: new Date(input.expiresAt),
+        usedAt: null,
+        revokedAt: null,
+        userId: null,
+        createdAt: new Date(now),
+      },
+      id,
+    );
   }
 
   static restore(props: InvitationProps, id: UniqueEntityId): Invitation {
@@ -147,11 +150,11 @@ export class Invitation extends BaseEntity<InvitationProps> {
       role: this.props.role,
       email: this.props.email.value,
       phone: this.props.phone.value,
-      invitedBy: this.props.invitedBy,
+      invitedBy: this.props.invitedBy.toString(),
       expiresAt: this.props.expiresAt,
       usedAt: this.props.usedAt,
       revokedAt: this.props.revokedAt,
-      userId: this.props.userId,
+      userId: this.props.userId?.toString(),
       createdAt: this.props.createdAt,
     };
   }

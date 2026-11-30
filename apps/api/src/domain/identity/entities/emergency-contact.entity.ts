@@ -25,17 +25,20 @@ export class EmergencyContact extends BaseEntity<EmergencyContactProps> {
     super(props, id);
   }
 
-  static create(input: CreateEmergencyContactInput): EmergencyContact {
-    return new EmergencyContact({
-      name: EmergencyContact.required("nome", input.name, EmergencyContact.NAME_MAX_LENGTH),
-      phone: Phone.create(input.phone),
-      relationship: EmergencyContact.required(
-        "parentesco",
-        input.relationship,
-        EmergencyContact.RELATIONSHIP_MAX_LENGTH,
-      ),
-      isGuardian: input.isGuardian,
-    });
+  static create(input: CreateEmergencyContactInput, id?: UniqueEntityId): EmergencyContact {
+    return new EmergencyContact(
+      {
+        name: EmergencyContact.required("nome", input.name, EmergencyContact.NAME_MAX_LENGTH),
+        phone: Phone.create(input.phone),
+        relationship: EmergencyContact.required(
+          "parentesco",
+          input.relationship,
+          EmergencyContact.RELATIONSHIP_MAX_LENGTH,
+        ),
+        isGuardian: input.isGuardian,
+      },
+      id,
+    );
   }
 
   static restore(props: EmergencyContactProps, id: UniqueEntityId): EmergencyContact {

@@ -32,21 +32,24 @@ export class User extends BaseEntity<UserProps> {
     super(props, id);
   }
 
-  static create(input: CreateUserInput, now: Date): User {
+  static create(input: CreateUserInput, now: Date, id?: UniqueEntityId): User {
     const name = input.name.trim();
     User.assertValidName(name);
     User.assertValidPasswordHash(input.passwordHash);
 
-    return new User({
-      name,
-      email: Email.create(input.email),
-      passwordHash: input.passwordHash,
-      phone: Phone.create(input.phone),
-      role: input.role,
-      status: UserStatus.ACTIVE,
-      createdAt: new Date(now),
-      updatedAt: new Date(now),
-    });
+    return new User(
+      {
+        name,
+        email: Email.create(input.email),
+        passwordHash: input.passwordHash,
+        phone: Phone.create(input.phone),
+        role: input.role,
+        status: UserStatus.ACTIVE,
+        createdAt: new Date(now),
+        updatedAt: new Date(now),
+      },
+      id,
+    );
   }
 
   static restore(props: UserProps, id: UniqueEntityId): User {
