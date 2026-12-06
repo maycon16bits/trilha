@@ -87,13 +87,15 @@ cp apps/api/.env.example apps/api/.env
 # 4. Banco
 docker compose up -d db
 
-# 5. Client do Prisma e migrations (dentro de apps/api)
+# 5. Gerar o client do Prisma
+npm run db:generate -w apps/api
+
+# 6. Aplicar as migrations (dentro de apps/api)
 cd apps/api
-npx prisma generate --config prisma7.config.ts
 npx prisma migrate deploy --config prisma7.config.ts
 cd ../..
 
-# 6. Servidor em desenvolvimento
+# 7. Servidor em desenvolvimento
 npm run dev:api
 ```
 
@@ -119,6 +121,7 @@ Executar a partir da raiz do repositório.
 | O quê | Comando |
 |---|---|
 | Instalar dependências | `npm ci` |
+| Gerar o client do Prisma | `npm run db:generate -w apps/api` |
 | Subir o banco | `docker compose up -d db` |
 | Servidor em desenvolvimento | `npm run dev:api` |
 | Build | `npm run build -w apps/api` |
@@ -135,7 +138,6 @@ Rodar dentro de `apps/api`. O arquivo de configuração tem nome diferente do pa
 
 | O quê | Comando |
 |---|---|
-| Gerar o client | `npx prisma generate --config prisma7.config.ts` |
 | Criar e aplicar migration (dev) | `npx prisma migrate dev --name <nome> --config prisma7.config.ts` |
 | Aplicar migrations existentes | `npx prisma migrate deploy --config prisma7.config.ts` |
 | Validar o schema | `npx prisma validate --config prisma7.config.ts` |
