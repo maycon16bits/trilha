@@ -8,9 +8,8 @@
 //   em registros que não existem sem o pai (alternativas, blocos do enunciado, itens de lista,
 //   contato de emergência, etc.).
 //
-// O que o Prisma NÃO declara e entra como SQL manual na migration (ver SPEC.md §7):
+// Restrições pendentes e regras dos casos de uso (ver SPEC.md §7):
 // - choices: índice único parcial em (question_id) WHERE is_correct  (RN-05)
-// - attempts: índice único parcial em (student_id, question_id) WHERE is_first  (RN-06)
 // - essays: CHECK das notas (0, 40, 80, 120, 160, 200) e final_score entre 0 e 1000  (RN-14)
 // - invitations: índice único parcial em (email) WHERE used_at IS NULL AND revoked_at IS NULL
 //   (um convite aberto por e-mail)  (RN-22)
@@ -19,9 +18,10 @@
 // - invitations.role só STUDENT ou TEACHER por enquanto: regra do caso de uso.
 
 generator client {
-  provider     = "prisma-client"
-  output       = "../src/generated/prisma"
-  moduleFormat = "cjs"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  moduleFormat    = "cjs"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -453,7 +453,8 @@ model Attempt {
   classGroup   ClassGroup    @relation(fields: [classGroupId], references: [id])
   questionList QuestionList? @relation(fields: [questionListId], references: [id])
 
-  // Só se acrescenta (RN-06). Falta o índice único parcial (ver topo do arquivo).
+  // RN-06: no máximo uma primeira tentativa por aluno e questão, incluindo as resetadas.
+  @@unique([studentId, questionId], map: "attempts_one_first_per_student_question", where: raw("is_first = true"))
   @@index([studentId, questionId])
   @@index([questionId, isFirst])
   @@index([classGroupId])
