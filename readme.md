@@ -77,7 +77,7 @@ Contextos de negócio: `identity`, `academic`, `questions`, `attendance`, `essay
 # 1. Node na versão do projeto
 nvm use
 
-# 2. Dependências
+# 2. Instalar dependências e gerar o client do Prisma
 npm ci
 
 # 3. Variáveis de ambiente
@@ -87,15 +87,12 @@ cp apps/api/.env.example apps/api/.env
 # 4. Banco
 docker compose up -d db
 
-# 5. Gerar o client do Prisma
-npm run db:generate -w apps/api
-
-# 6. Aplicar as migrations (dentro de apps/api)
+# 5. Aplicar as migrations (dentro de apps/api)
 cd apps/api
 npx prisma migrate deploy --config prisma7.config.ts
 cd ../..
 
-# 7. Servidor em desenvolvimento
+# 6. Servidor em desenvolvimento
 npm run dev:api
 ```
 
@@ -111,8 +108,6 @@ Verifique em `GET http://localhost:3000/health`. A resposta esperada é:
 |---|---|---|---|
 | `DATABASE_URL` | sim | — | URL de conexão do PostgreSQL |
 | `PORT` | não | `3000` | Porta da API |
-
-> O arquivo `.env.example` e a geração automática do client do Prisma ainda estão sendo finalizados (tarefas T1.1b e T1.3b do `TASKS.md`).
 
 ## Comandos
 
