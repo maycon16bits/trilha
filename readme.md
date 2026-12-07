@@ -16,6 +16,7 @@ Não existe cadastro público: toda conta nasce de um **convite exclusivo** cria
 - [Arquitetura](#arquitetura)
 - [Pré-requisitos](#pré-requisitos)
 - [Como rodar](#como-rodar)
+- [Rotas da API](#rotas-da-api)
 - [Comandos](#comandos)
 - [Banco de dados (Prisma)](#banco-de-dados-prisma)
 - [Testes](#testes)
@@ -82,7 +83,7 @@ npm ci
 
 # 3. Variáveis de ambiente
 cp apps/api/.env.example apps/api/.env
-# edite apps/api/.env se necessário
+# Ajuste DATABASE_URL e gere o valor de JWT_SECRET com openssl rand -hex 32
 
 # 4. Banco
 docker compose up -d db
@@ -108,6 +109,48 @@ Verifique em `GET http://localhost:3000/health`. A resposta esperada é:
 |---|---|---|---|
 | `DATABASE_URL` | sim | — | URL de conexão do PostgreSQL |
 | `PORT` | não | `3000` | Porta da API |
+| `JWT_SECRET` | sim | — | Chave de assinatura do JWT com 64 caracteres hexadecimais |
+
+## Rotas da API
+
+| Método e rota | Acesso | Resposta de sucesso |
+|---|---|---|
+| `GET /health` | Público | `200` com o status da API e do banco |
+| `POST /auth/login` | Público | `200` com `accessToken` |
+| `POST /invitations` | Coordenador ativo com perfil de equipe | `201` com `invitationId`, `token` e `expiresAt` |
+
+### Login
+
+Envie o e-mail e a senha de uma conta ativa. O JWT retornado em `accessToken` expira em 15 minutos e contém o ID do usuário em `sub` e seu papel em `role`.
+
+```bash
+curl -X POST http://localhost:3000/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"coordenador@example.com","password":"sua-senha"}'
+```
+
+| Status | Motivo |
+|---|---|
+| `400` | Corpo inválido |
+| `401` | Credenciais inválidas ou conta inativa |
+
+### Criar convite para aluno
+
+Use o `accessToken` de um coordenador no cabeçalho `Authorization`. Envie o e-mail e o telefone do aluno. O `token` retornado é o do convite, que expira em sete dias.
+
+```bash
+curl -X POST http://localhost:3000/invitations \
+  -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer <accessToken>' \
+  -d '{"email":"aluno@example.com","phone":"81999999999"}'
+```
+
+| Status | Motivo |
+|---|---|
+| `400` | Dados do convite inválidos |
+| `401` | JWT ausente, inválido ou expirado, ou coordenador sem os requisitos de acesso |
+| `403` | O papel no JWT não tem permissão para criar convites |
+| `409` | O e-mail já está vinculado a uma conta ou a um convite aberto |
 
 ## Comandos
 
@@ -169,8 +212,6 @@ npm test -w apps/api
 | Arquivo | Conteúdo |
 |---|---|
 | [`SPEC.md`](SPEC.md) | Requisitos, regras de negócio, modelo de dados e decisões técnicas (fonte da verdade) |
-| [`TASKS.md`](TASKS.md) | Plano de tarefas da etapa atual |
-| [`CLAUDE.md`](CLAUDE.md) | Convenções e modo de trabalho com o assistente |
 | [`apps/api/prisma/schema.prisma`](apps/api/prisma/schema.prisma) | Modelo de dados |
 
 ## Roadmap
