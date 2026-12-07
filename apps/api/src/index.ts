@@ -1,11 +1,33 @@
 import "reflect-metadata";
+import { AuthenticateUserUseCase } from "./application/identity/Auth/authenticate-user.use-case";
+import { CreateStudentInvitationUseCase } from "./application/identity/Student/create-student-invitation.use-case";
+import { StaffProfile } from "./domain/identity/entities/staff-profile.entity";
+import { PrismaInvitationRepository } from "./infrastructure/database/repositories/prisma-invitation.repository";
+import { PrismaUserRepository } from "./infrastructure/database/repositories/prisma-user.repository";
+import { CryptoService } from "./infrastructure/security/crypto.service";
+import { JwtAccessTokenService } from "./infrastructure/security/jwt-access-token.service";
 import { createApp } from "./app";
 import { loadEnv } from "./infrastructure/config/env";
 import { createPrismaClient } from "./infrastructure/database/prisma";
 
 const env = loadEnv();
 const prisma = createPrismaClient(env.DATABASE_URL);
-const app = createApp({ prisma });
+const users = new PrismaUserRepository(prisma);
+const crypto = new CryptoService();
+const accessTokens = new JwtAccessTokenService(Buffer.from(env.JWT_SECRET, "hex"));
+const authenticateUser = new AuthenticateUserUseCase(users, crypto, accessTokens);
+const createStudentInvitation = new CreateStudentInvitationUseCase(
+  users,
+  {
+    async findById(id) {
+      const row = await prisma.staffProfile.findUnique({ where: { userId: id.toString() } });
+      return row ? StaffProfile.restore(row, id) : null;
+    },
+  },
+  new PrismaInvitationRepository(prisma),
+  crypto,
+);
+const app = createApp({ prisma, createStudentInvitation, authenticateUser, accessTokenVerifier: accessTokens });
 
 app.listen(env.PORT, () => {
   console.log(`Server running at http://localhost:${env.PORT}`);
