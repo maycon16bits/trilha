@@ -126,6 +126,15 @@ Executar a partir da raiz do repositório.
 | Typecheck | `npm run typecheck` |
 | Formatar | `npm run format -w apps/api` |
 | Testes | `npm test -w apps/api` |
+| Testes de integração dos repositórios | `npm run test:integration -w apps/api` |
+
+Para rodar os testes de integração, use um banco PostgreSQL separado e defina
+`TEST_DATABASE_URL` com a URL dele. Aplique as migrations nesse banco antes da suíte.
+
+```bash
+(cd apps/api && DATABASE_URL="${TEST_DATABASE_URL:?Defina a URL do banco de testes}" npx prisma migrate deploy --config prisma7.config.ts) &&
+  npm run test:integration -w apps/api
+```
 
 ## Banco de dados (Prisma)
 
