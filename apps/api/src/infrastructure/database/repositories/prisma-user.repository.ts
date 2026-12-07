@@ -1,0 +1,54 @@
+import { ConflictError } from "../../../domain/errors/conflict.error";
+import type { User } from "../../../domain/identity/entities/user.entity";
+import type { UserRepository } from "../../../domain/identity/repositories/user.repository";
+import type { Email } from "../../../domain/identity/value-objects";
+import type { UniqueEntityId } from "../../../domain/shared/unique-entity-id";
+import { Prisma } from "../../../generated/prisma/client";
+import { userFromRow, userToRow } from "../mappers/user.mapper";
+
+export class PrismaUserRepository implements UserRepository {
+  constructor(
+    private readonly prisma: {
+      user: Pick<Prisma.TransactionClient["user"], "findUnique" | "create" | "updateMany">;
+    },
+  ) {}
+
+  async findById(id: UniqueEntityId): Promise<User | null> {
+    const row = await this.prisma.user.findUnique({ where: { id: id.toString() } });
+    return row === null ? null : userFromRow(row);
+  }
+
+  async findByEmail(email: Email): Promise<User | null> {
+    const row = await this.prisma.user.findUnique({ where: { email: email.value } });
+    return row === null ? null : userFromRow(row);
+  }
+
+  async existsByEmail(email: Email): Promise<boolean> {
+    const row = await this.prisma.user.findUnique({
+      where: { email: email.value },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
+  async add(user: User): Promise<void> {
+    try {
+      await this.prisma.user.create({ data: userToRow(user) });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new ConflictError("User already exists", "USER_ALREADY_EXISTS");
+      }
+      throw error;
+    }
+  }
+
+  async save(user: User): Promise<void> {
+    const { count } = await this.prisma.user.updateMany({
+      where: { id: user.id.toString() },
+      data: { status: user.status, updatedAt: user.updatedAt },
+    });
+    if (count === 0) {
+      throw new ConflictError("User not found for update", "USER_UPDATE_CONFLICT");
+    }
+  }
+}

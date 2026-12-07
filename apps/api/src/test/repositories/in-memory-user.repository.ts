@@ -1,0 +1,75 @@
+import { ConflictError } from "../../domain/errors/conflict.error";
+import { User } from "../../domain/identity/entities/user.entity";
+import type { UserRepository } from "../../domain/identity/repositories/user.repository";
+import type { Email } from "../../domain/identity/value-objects";
+import type { UniqueEntityId } from "../../domain/shared/unique-entity-id";
+
+function copy(user: User): User {
+  return User.restore(
+    {
+      name: user.name,
+      email: user.email,
+      passwordHash: user.passwordHash,
+      role: user.role,
+      status: user.status,
+      phone: user.phone,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    },
+    user.id,
+  );
+}
+
+export class InMemoryUserRepository implements UserRepository {
+  private readonly users = new Map<string, User>();
+
+  async findById(id: UniqueEntityId): Promise<User | null> {
+    const user = this.users.get(id.toString());
+    return user ? copy(user) : null;
+  }
+
+  async findByEmail(email: Email): Promise<User | null> {
+    const user = this.userWithEmail(email);
+    return user ? copy(user) : null;
+  }
+
+  async existsByEmail(email: Email): Promise<boolean> {
+    return this.userWithEmail(email) !== undefined;
+  }
+
+  async add(user: User): Promise<void> {
+    const id = user.id.toString();
+    if (this.users.has(id) || this.userWithEmail(user.email)) {
+      throw new ConflictError("User already exists", "USER_ALREADY_EXISTS");
+    }
+    this.users.set(id, copy(user));
+  }
+
+  async save(user: User): Promise<void> {
+    const id = user.id.toString();
+    const stored = this.users.get(id);
+    if (!stored) {
+      throw new ConflictError("User not found for update", "USER_UPDATE_CONFLICT");
+    }
+    this.users.set(
+      id,
+      User.restore(
+        {
+          name: stored.name,
+          email: stored.email,
+          passwordHash: stored.passwordHash,
+          role: stored.role,
+          phone: stored.phone,
+          status: user.status,
+          createdAt: stored.createdAt,
+          updatedAt: user.updatedAt,
+        },
+        stored.id,
+      ),
+    );
+  }
+
+  private userWithEmail(email: Email): User | undefined {
+    return [...this.users.values()].find((user) => user.email.equals(email));
+  }
+}
