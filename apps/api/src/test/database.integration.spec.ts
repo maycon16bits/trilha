@@ -18,7 +18,7 @@ describe("SQL test database", () => {
       expect(users.rows).toHaveLength(0);
 
       const inserted = await database.query(
-        'INSERT INTO users (role, name, email, password_hash, phone) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+        "INSERT INTO users (role, name, email, password_hash, phone) VALUES ($1, $2, $3, $4, $5) RETURNING id",
         ["STUDENT", "SQL Test User", "sql-test@example.com", "test-password-hash", "81999999999"],
       );
       expect(inserted.rows).toHaveLength(1);

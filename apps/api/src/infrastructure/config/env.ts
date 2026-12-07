@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { plainToInstance } from "class-transformer";
-import { IsInt, IsNotEmpty, IsString, Max, Min, validateSync } from "class-validator";
+import { IsInt, IsNotEmpty, IsString, Matches, Max, Min, validateSync } from "class-validator";
 
 export class Env {
   @IsInt()
@@ -11,6 +11,9 @@ export class Env {
   @IsString()
   @IsNotEmpty()
   DATABASE_URL!: string;
+
+  @Matches(/^[0-9a-f]{64}$/i, { message: "JWT_SECRET deve conter 64 caracteres hexadecimais" })
+  JWT_SECRET!: string;
 }
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
