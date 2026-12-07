@@ -1,0 +1,78 @@
+import { ConflictError } from "../../../domain/errors/conflict.error";
+import { UnauthorizedError } from "../../../domain/errors/unauthorized.error";
+import { Invitation } from "../../../domain/identity/entities/invitation.entity";
+import { UserRole, UserStatus } from "../../../domain/identity/enums";
+import { InvitationRepository, StaffProfileRepository, UserRepository } from "../../../domain/identity/repositories";
+import { Email, Phone } from "../../../domain/identity/value-objects";
+import { UniqueEntityId } from "../../../domain/shared/unique-entity-id";
+
+interface CreateStudentInvitationInput {
+  coordinatorId: string;
+  email: string;
+  phone: string;
+}
+
+interface InvitationTokenService {
+  generateToken(): string;
+  hashToken(token: string): string;
+}
+
+const SEVEN_DAYS_IN_MS = 7 * 24 * 60 * 60 * 1000;
+
+export class CreateStudentInvitationUseCase {
+  constructor(
+    private readonly users: UserRepository,
+    private readonly staffProfiles: Pick<StaffProfileRepository, "findById">,
+    private readonly invitations: InvitationRepository,
+    private readonly tokens: InvitationTokenService,
+    private readonly validityInMs = SEVEN_DAYS_IN_MS,
+  ) {}
+
+  async execute(
+    input: CreateStudentInvitationInput,
+  ): Promise<{ invitationId: string; token: string; expiresAt: Date }> {
+    const coordinatorId = new UniqueEntityId(input.coordinatorId);
+    const coordinator = await this.users.findById(coordinatorId);
+
+    if (!coordinator) {
+      throw new UnauthorizedError("Apenas coordenadores podem criar convites");
+    }
+
+    if (coordinator?.role !== UserRole.COORDINATOR || coordinator.status !== UserStatus.ACTIVE) {
+      throw new UnauthorizedError("Apenas coordenadores ativos podem criar convites");
+    }
+
+    const staffProfile = await this.staffProfiles.findById(coordinatorId);
+    if (!staffProfile) {
+      throw new UnauthorizedError("O coordenador precisa ter um perfil de equipe");
+    }
+
+    const email = Email.create(input.email);
+    const phone = Phone.create(input.phone);
+    if (await this.users.existsByEmail(email)) {
+      throw new ConflictError("Já existe uma conta para este e-mail", "USER_EMAIL_ALREADY_EXISTS");
+    }
+
+    const now = new Date();
+    if (await this.invitations.findOpenByEmail(email, now)) {
+      throw new ConflictError("Já existe um convite aberto para este e-mail", "INVITATION_ALREADY_OPEN");
+    }
+
+    const token = this.tokens.generateToken();
+    const invitation = Invitation.create(
+      {
+        role: UserRole.STUDENT,
+        email,
+        phone,
+        tokenHash: this.tokens.hashToken(token),
+        invitedBy: staffProfile.id,
+        expiresAt: new Date(now.getTime() + this.validityInMs),
+      },
+      now,
+    );
+
+    await this.invitations.add(invitation);
+
+    return { invitationId: invitation.id.toString(), token, expiresAt: invitation.expiresAt };
+  }
+}
