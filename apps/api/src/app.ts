@@ -5,8 +5,13 @@ import { PRISMA, type QueryClient } from "./infrastructure/database/tokens";
 import type { AuthenticateUserUseCase } from "./application/identity/Auth/authenticate-user.use-case";
 import { AUTHENTICATE_USER, AuthController } from "./http/controllers/auth.controller";
 import { HealthController } from "./http/controllers/health.controller";
-import { CREATE_STUDENT_INVITATION, InvitationsController } from "./http/controllers/invitations.controller";
+import {
+  ACCEPT_STUDENT_INVITATION,
+  CREATE_STUDENT_INVITATION,
+  InvitationsController,
+} from "./http/controllers/invitations.controller";
 import type { CreateStudentInvitationUseCase } from "./application/identity/Student/create-student-invitation.use-case";
+import type { AcceptStudentInvitationUseCase } from "./application/identity/Student";
 import { ErrorHandlerMiddleware } from "./http/middleware/error-handler.middleware";
 
 import {
@@ -19,6 +24,7 @@ type AppDependencies = {
   prisma: QueryClient;
   accessTokenVerifier?: AccessTokenVerifier;
   authenticateUser?: Pick<AuthenticateUserUseCase, "execute">;
+  acceptStudentInvitation?: Pick<AcceptStudentInvitationUseCase, "execute">;
   createStudentInvitation?: Pick<CreateStudentInvitationUseCase, "execute">;
   currentUserChecker?: RoutingControllersOptions["currentUserChecker"];
   controllers?: RoutingControllersOptions["controllers"];
@@ -29,16 +35,16 @@ export function createApp({
   accessTokenVerifier,
   authenticateUser,
   createStudentInvitation,
+  acceptStudentInvitation,
   currentUserChecker = ({ request }: { request: AuthenticatedRequest }) => request.authenticatedUser,
   controllers = [
     HealthController,
-    ...(createStudentInvitation ? [InvitationsController] : []),
+    ...(createStudentInvitation || acceptStudentInvitation ? [InvitationsController] : []),
     ...(authenticateUser ? [AuthController] : []),
   ],
 }: AppDependencies) {
-  if (createStudentInvitation) {
-    Container.set(CREATE_STUDENT_INVITATION, createStudentInvitation);
-  }
+  Container.set(CREATE_STUDENT_INVITATION, createStudentInvitation ?? null);
+  Container.set(ACCEPT_STUDENT_INVITATION, acceptStudentInvitation ?? null);
   if (authenticateUser) {
     Container.set(AUTHENTICATE_USER, authenticateUser);
   }

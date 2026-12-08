@@ -5,6 +5,7 @@
 | `GET /health` | Público | `200` com o status da API e do banco |
 | `POST /auth/login` | Público | `200` com `accessToken` |
 | `POST /invitations` | Coordenador ativo com perfil de equipe | `201` com `invitationId`, `token` e `expiresAt` |
+| `POST /invitations/accept` | Público com token de convite de aluno | `201` com `userId` e `approvalStatus` |
 
 ## Verificar a API
 
@@ -46,3 +47,51 @@ curl -X POST http://localhost:3000/invitations \
 | `401` | JWT ausente, inválido ou expirado, ou coordenador sem os requisitos de acesso |
 | `403` | O papel no JWT não tem permissão para criar convites |
 | `409` | O e-mail já está vinculado a uma conta ou a um convite aberto |
+
+## Aceitar convite e cadastrar aluno
+
+Envie o token retornado pela criação do convite no corpo da requisição. A rota é pública e usa os dados de e-mail e telefone do convite. O telefone em `emergencyContact` é o do contato de emergência.
+
+```bash
+curl -X POST http://localhost:3000/invitations/accept \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "token": "<token-do-convite>",
+    "name": "Maria Silva",
+    "password": "senha1234",
+    "birthDate": "2005-01-01",
+    "educationLevel": "HIGH_SCHOOL_3",
+    "schoolName": "Escola Estadual",
+    "schoolSituation": "STUDYING",
+    "schoolType": "PUBLIC",
+    "emergencyContact": {
+      "name": "Joana Silva",
+      "relationship": "mãe",
+      "phone": "81988887777",
+      "isGuardian": true
+    }
+  }'
+```
+
+Use `YYYY-MM-DD` para a data de nascimento. A senha deve ter de 8 a 72 caracteres, com pelo menos uma letra e um número, sem espaços. Todos os campos do exemplo são obrigatórios, com exceção de `schoolType`, que pode ser omitido ou enviado como `null`.
+
+| Campo | Valores aceitos |
+|---|---|
+| `educationLevel` | `HIGH_SCHOOL_1`, `HIGH_SCHOOL_2`, `HIGH_SCHOOL_3`, `HIGH_SCHOOL_COMPLETED`, `HIGHER_ED_INCOMPLETE`, `HIGHER_ED_COMPLETED`, `OTHER` |
+| `schoolSituation` | `STUDYING`, `FINISHED` |
+| `schoolType` | `PUBLIC`, `PRIVATE`, `null` |
+
+Ao retornar `201`, a conta está ativa, o convite foi consumido e o aluno aguarda aprovação da coordenação.
+
+```json
+{
+  "userId": "c1a20b66-605b-4ba8-a7b7-d876ff2f1afa",
+  "approvalStatus": "PENDING"
+}
+```
+
+| Status | Motivo |
+|---|---|
+| `400` | Corpo inválido, token desconhecido ou convite de outro tipo |
+| `409` | Convite já usado, conflito ao consumir o convite ou e-mail já cadastrado |
+| `410` | Convite expirado ou revogado |

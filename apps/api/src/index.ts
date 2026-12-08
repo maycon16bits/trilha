@@ -1,8 +1,10 @@
 import "reflect-metadata";
 import { AuthenticateUserUseCase } from "./application/identity/Auth/authenticate-user.use-case";
+import { AcceptStudentInvitationUseCase } from "./application/identity/Student";
 import { CreateStudentInvitationUseCase } from "./application/identity/Student/create-student-invitation.use-case";
 import { StaffProfile } from "./domain/identity/entities/staff-profile.entity";
 import { PrismaInvitationRepository } from "./infrastructure/database/repositories/prisma-invitation.repository";
+import { PrismaStudentRegistrationRepository } from "./infrastructure/database/repositories/prisma-student-registration.repository";
 import { PrismaUserRepository } from "./infrastructure/database/repositories/prisma-user.repository";
 import { CryptoService } from "./infrastructure/security/crypto.service";
 import { JwtAccessTokenService } from "./infrastructure/security/jwt-access-token.service";
@@ -13,6 +15,7 @@ import { createPrismaClient } from "./infrastructure/database/prisma";
 const env = loadEnv();
 const prisma = createPrismaClient(env.DATABASE_URL);
 const users = new PrismaUserRepository(prisma);
+const invitations = new PrismaInvitationRepository(prisma);
 const crypto = new CryptoService();
 const accessTokens = new JwtAccessTokenService(Buffer.from(env.JWT_SECRET, "hex"));
 const authenticateUser = new AuthenticateUserUseCase(users, crypto, accessTokens);
@@ -24,10 +27,22 @@ const createStudentInvitation = new CreateStudentInvitationUseCase(
       return row ? StaffProfile.restore(row, id) : null;
     },
   },
-  new PrismaInvitationRepository(prisma),
+  invitations,
   crypto,
 );
-const app = createApp({ prisma, createStudentInvitation, authenticateUser, accessTokenVerifier: accessTokens });
+const acceptStudentInvitation = new AcceptStudentInvitationUseCase(
+  invitations,
+  crypto,
+  users,
+  new PrismaStudentRegistrationRepository(prisma),
+);
+const app = createApp({
+  prisma,
+  createStudentInvitation,
+  acceptStudentInvitation,
+  authenticateUser,
+  accessTokenVerifier: accessTokens,
+});
 
 app.listen(env.PORT, () => {
   console.log(`Server running at http://localhost:${env.PORT}`);
