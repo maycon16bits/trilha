@@ -116,6 +116,16 @@ describe("ViewStudentApplicationUseCase", () => {
     await expect(useCase.execute(input)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
+  it("rejects a malformed coordinator ID before querying the repository", async () => {
+    const { users, useCase, input } = await setup();
+    const lookup = jest.spyOn(users, "findById");
+
+    await expect(useCase.execute({ ...input, coordinatorId: "invalid-id" })).rejects.toThrow(
+      "UniqueEntityId requires a valid UUID",
+    );
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
   it("denies access when the coordinator account is missing", async () => {
     const { useCase, input } = await setup();
 
