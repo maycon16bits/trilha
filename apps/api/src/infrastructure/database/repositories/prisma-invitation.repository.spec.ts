@@ -193,7 +193,7 @@ describe("PrismaInvitationRepository", () => {
       await expect(repository.save(invitation)).resolves.toBeUndefined();
       expect(prisma.invitation.updateMany).toHaveBeenCalledTimes(1);
       expect(prisma.invitation.updateMany).toHaveBeenCalledWith({
-        where: { id: row.id, usedAt: null, revokedAt: null },
+        where: { id: row.id, usedAt: null, revokedAt: null, expiresAt: { gt: now } },
         data: { usedAt: now, revokedAt: null, userId: userId.toString() },
       });
     });

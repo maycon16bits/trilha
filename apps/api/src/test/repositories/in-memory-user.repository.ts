@@ -69,6 +69,10 @@ export class InMemoryUserRepository implements UserRepository {
     );
   }
 
+  remove(id: UniqueEntityId): void {
+    this.users.delete(id.toString());
+  }
+
   private userWithEmail(email: Email): User | undefined {
     return [...this.users.values()].find((user) => user.email.equals(email));
   }

@@ -159,7 +159,7 @@ export class Invitation extends BaseEntity<InvitationProps> {
     };
   }
 
-  private assertOpen(now: Date): void {
+  assertOpen(now: Date): void {
     switch (this.statusAt(now)) {
       case InvitationStatus.OPEN:
         return;

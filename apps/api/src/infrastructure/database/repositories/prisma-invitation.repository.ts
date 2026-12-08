@@ -39,12 +39,18 @@ export class PrismaInvitationRepository implements InvitationRepository {
   }
 
   async save(invitation: Invitation): Promise<void> {
+    const usedAt = invitation.usedAt;
     let count: number;
     try {
       ({ count } = await this.prisma.invitation.updateMany({
-        where: { id: invitation.id.toString(), usedAt: null, revokedAt: null },
+        where: {
+          id: invitation.id.toString(),
+          usedAt: null,
+          revokedAt: null,
+          ...(usedAt && { expiresAt: { gt: usedAt } }),
+        },
         data: {
-          usedAt: invitation.usedAt,
+          usedAt,
           revokedAt: invitation.revokedAt,
           userId: invitation.userId?.toString() ?? null,
         },

@@ -1,0 +1,59 @@
+import { Student } from "../../../domain/identity/entities/student.entity";
+import { ApprovalStatus, EducationLevel, SchoolSituation } from "../../../domain/identity/enums";
+import { UniqueEntityId } from "../../../domain/shared/unique-entity-id";
+import { PrismaStudentRepository } from "./prisma-student.repository";
+
+describe("PrismaStudentRepository", () => {
+  const now = new Date("2026-12-08T12:00:00Z");
+  const birthDate = new Date("2005-01-01");
+  const student = Student.create(
+    {
+      userId: new UniqueEntityId(),
+      birthDate,
+      educationLevel: EducationLevel.HIGH_SCHOOL_3,
+      schoolName: "Escola Estadual",
+      schoolSituation: SchoolSituation.STUDYING,
+      emergencyContact: { name: "Joana Silva", relationship: "mãe", phone: "(81) 98888-7777", isGuardian: true },
+    },
+    now,
+  );
+
+  it("creates the student and nests the emergency contact in the same query", async () => {
+    const create = jest.fn().mockResolvedValue({});
+    const repository = new PrismaStudentRepository({ student: { create } });
+
+    await repository.add(student);
+
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledWith({
+      data: {
+        userId: student.id.toString(),
+        birthDate,
+        educationLevel: EducationLevel.HIGH_SCHOOL_3,
+        schoolName: "Escola Estadual",
+        schoolSituation: SchoolSituation.STUDYING,
+        schoolType: null,
+        approvalStatus: ApprovalStatus.PENDING,
+        createdAt: now,
+        updatedAt: now,
+        emergencyContact: {
+          create: {
+            id: student.emergencyContact.id.toString(),
+            name: "Joana Silva",
+            relationship: "mãe",
+            phone: student.emergencyContact.phone.value,
+            isGuardian: true,
+          },
+        },
+      },
+    });
+  });
+
+  it("propagates the write error to the enclosing transaction", async () => {
+    const error = new Error("student write failed");
+    const create = jest.fn().mockRejectedValue(error);
+    const repository = new PrismaStudentRepository({ student: { create } });
+
+    await expect(repository.add(student)).rejects.toBe(error);
+  });
+});
