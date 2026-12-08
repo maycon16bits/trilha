@@ -1,9 +1,41 @@
-import type { Student } from "../../../domain/identity/entities/student.entity";
+import { EmergencyContact } from "../../../domain/identity/entities/emergency-contact.entity";
+import { ApprovalStatus, EducationLevel, SchoolSituation, SchoolType } from "../../../domain/identity/enums";
+import { Phone } from "../../../domain/identity/value-objects";
+import { UniqueEntityId } from "../../../domain/shared/unique-entity-id";
+import { Student } from "../../../domain/identity/entities/student.entity";
 import type { StudentRepository } from "../../../domain/identity/repositories/student.repository";
 import type { Prisma } from "../../../generated/prisma/client";
 
-export class PrismaStudentRepository implements Pick<StudentRepository, "add"> {
-  constructor(private readonly prisma: { student: Pick<Prisma.TransactionClient["student"], "create"> }) {}
+export class PrismaStudentRepository implements Pick<StudentRepository, "add" | "findById"> {
+  constructor(
+    private readonly prisma: { student: Pick<Prisma.TransactionClient["student"], "create" | "findUnique"> },
+  ) {}
+
+  async findById(id: UniqueEntityId): Promise<Student | null> {
+    const row = await this.prisma.student.findUnique({
+      where: { userId: id.toString() },
+      include: { emergencyContact: true },
+    });
+    if (!row?.emergencyContact) return null;
+
+    const contact = row.emergencyContact;
+    return Student.restore(
+      {
+        ...row,
+        educationLevel: EducationLevel[row.educationLevel],
+        schoolSituation: SchoolSituation[row.schoolSituation],
+        schoolType: row.schoolType ? SchoolType[row.schoolType] : null,
+        approvalStatus: ApprovalStatus[row.approvalStatus],
+        decidedBy: row.approvedBy ? new UniqueEntityId(row.approvedBy) : null,
+        decidedAt: row.approvedAt,
+        emergencyContact: EmergencyContact.restore(
+          { ...contact, phone: Phone.create(contact.phone) },
+          new UniqueEntityId(contact.id),
+        ),
+      },
+      id,
+    );
+  }
 
   async add(student: Student): Promise<void> {
     await this.prisma.student.create({

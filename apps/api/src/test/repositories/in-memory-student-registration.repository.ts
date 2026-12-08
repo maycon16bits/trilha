@@ -18,6 +18,10 @@ export class InMemoryStudentRegistrationRepository implements StudentRegistratio
     return this.students.get(id.toString()) ?? null;
   }
 
+  async findById(id: UniqueEntityId): Promise<Student | null> {
+    return this.findStudentById(id);
+  }
+
   async save(user: User, student: Student, invitation: Invitation): Promise<void> {
     await this.users.add(user);
     try {

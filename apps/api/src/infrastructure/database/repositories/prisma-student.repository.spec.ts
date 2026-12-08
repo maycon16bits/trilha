@@ -20,7 +20,7 @@ describe("PrismaStudentRepository", () => {
 
   it("creates the student and nests the emergency contact in the same query", async () => {
     const create = jest.fn().mockResolvedValue({});
-    const repository = new PrismaStudentRepository({ student: { create } });
+    const repository = new PrismaStudentRepository({ student: { create, findUnique: jest.fn() } });
 
     await repository.add(student);
 
@@ -52,7 +52,7 @@ describe("PrismaStudentRepository", () => {
   it("propagates the write error to the enclosing transaction", async () => {
     const error = new Error("student write failed");
     const create = jest.fn().mockRejectedValue(error);
-    const repository = new PrismaStudentRepository({ student: { create } });
+    const repository = new PrismaStudentRepository({ student: { create, findUnique: jest.fn() } });
 
     await expect(repository.add(student)).rejects.toBe(error);
   });
