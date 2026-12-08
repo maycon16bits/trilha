@@ -6,6 +6,7 @@
 | `POST /auth/login` | Público | `200` com `accessToken` |
 | `POST /invitations` | Coordenador ativo com perfil de equipe | `201` com `invitationId`, `token` e `expiresAt` |
 | `POST /invitations/accept` | Público com token de convite de aluno | `201` com `userId` e `approvalStatus` |
+| `GET /student-applications/:studentId` | Coordenador ativo | `200` com `user` e `student` |
 
 ## Verificar a API
 
@@ -95,3 +96,21 @@ Ao retornar `201`, a conta está ativa, o convite foi consumido e o aluno aguard
 | `400` | Corpo inválido, token desconhecido ou convite de outro tipo |
 | `409` | Convite já usado, conflito ao consumir o convite ou e-mail já cadastrado |
 | `410` | Convite expirado ou revogado |
+
+## Consultar candidatura de aluno
+
+Use o `accessToken` de um coordenador ativo no cabeçalho `Authorization`. Substitua `:studentId` pelo UUID retornado em `userId` no aceite do convite.
+
+```bash
+curl http://localhost:3000/student-applications/c1a20b66-605b-4ba8-a7b7-d876ff2f1afa \
+  -H 'Authorization: Bearer <accessToken>'
+```
+
+A resposta `200` contém os dados da conta em `user` e os dados do formulário em `student`, incluindo o contato de emergência e o status da candidatura. A resposta tem o cabeçalho `Cache-Control: no-store`.
+
+| Status | Motivo |
+|---|---|
+| `400` | O ID do aluno não é um UUID válido |
+| `401` | JWT ausente, inválido ou expirado, ou conta do coordenador ausente, inativa ou sem o papel de coordenador |
+| `403` | O papel no JWT não permite consultar candidaturas |
+| `404` | Candidatura do aluno não encontrada (`STUDENT_APPLICATION_NOT_FOUND`) |
