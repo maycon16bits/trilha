@@ -1,10 +1,11 @@
 import "reflect-metadata";
 import { AuthenticateUserUseCase } from "./application/identity/Auth/authenticate-user.use-case";
-import { AcceptStudentInvitationUseCase } from "./application/identity/Student";
+import { AcceptStudentInvitationUseCase, ViewStudentApplicationUseCase } from "./application/identity/Student";
 import { CreateStudentInvitationUseCase } from "./application/identity/Student/create-student-invitation.use-case";
 import { StaffProfile } from "./domain/identity/entities/staff-profile.entity";
 import { PrismaInvitationRepository } from "./infrastructure/database/repositories/prisma-invitation.repository";
 import { PrismaStudentRegistrationRepository } from "./infrastructure/database/repositories/prisma-student-registration.repository";
+import { PrismaStudentRepository } from "./infrastructure/database/repositories/prisma-student.repository";
 import { PrismaUserRepository } from "./infrastructure/database/repositories/prisma-user.repository";
 import { CryptoService } from "./infrastructure/security/crypto.service";
 import { JwtAccessTokenService } from "./infrastructure/security/jwt-access-token.service";
@@ -41,6 +42,7 @@ const app = createApp({
   createStudentInvitation,
   acceptStudentInvitation,
   authenticateUser,
+  viewStudentApplication: new ViewStudentApplicationUseCase(users, new PrismaStudentRepository(prisma)),
   accessTokenVerifier: accessTokens,
 });
 
