@@ -20,7 +20,9 @@ describe("PrismaStudentRepository", () => {
 
   it("creates the student and nests the emergency contact in the same query", async () => {
     const create = jest.fn().mockResolvedValue({});
-    const repository = new PrismaStudentRepository({ student: { create, findUnique: jest.fn() } });
+    const repository = new PrismaStudentRepository({
+      student: { create, findUnique: jest.fn(), updateMany: jest.fn() },
+    });
 
     await repository.add(student);
 
@@ -52,8 +54,41 @@ describe("PrismaStudentRepository", () => {
   it("propagates the write error to the enclosing transaction", async () => {
     const error = new Error("student write failed");
     const create = jest.fn().mockRejectedValue(error);
-    const repository = new PrismaStudentRepository({ student: { create, findUnique: jest.fn() } });
+    const repository = new PrismaStudentRepository({
+      student: { create, findUnique: jest.fn(), updateMany: jest.fn() },
+    });
 
     await expect(repository.add(student)).rejects.toBe(error);
+  });
+
+  it("persists a rejection only while the application is pending", async () => {
+    const updateMany = jest.fn().mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
+    const repository = new PrismaStudentRepository({
+      student: { create: jest.fn(), findUnique: jest.fn(), updateMany },
+    });
+    const coordinatorId = new UniqueEntityId();
+    const rejected = Student.restore(
+      {
+        ...student.toJSON(),
+        emergencyContact: student.emergencyContact,
+        decidedBy: null,
+      },
+      student.id,
+    );
+    rejected.reject(coordinatorId, "Dados de terceiros", now);
+
+    await repository.save(rejected);
+
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { userId: student.id.toString(), approvalStatus: ApprovalStatus.PENDING },
+      data: {
+        approvalStatus: ApprovalStatus.REJECTED,
+        approvedBy: coordinatorId.toString(),
+        approvedAt: now,
+        rejectionReason: "Dados de terceiros",
+        updatedAt: now,
+      },
+    });
+    await expect(repository.save(rejected)).rejects.toMatchObject({ code: "INVALID_STATUS_TRANSITION" });
   });
 });

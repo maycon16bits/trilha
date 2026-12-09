@@ -1,3 +1,4 @@
+import { InvalidStatusTransitionError } from "../../../domain/errors/invalid-status-transition.error";
 import { EmergencyContact } from "../../../domain/identity/entities/emergency-contact.entity";
 import { ApprovalStatus, EducationLevel, SchoolSituation, SchoolType } from "../../../domain/identity/enums";
 import { Phone } from "../../../domain/identity/value-objects";
@@ -6,9 +7,11 @@ import { Student } from "../../../domain/identity/entities/student.entity";
 import type { StudentRepository } from "../../../domain/identity/repositories/student.repository";
 import type { Prisma } from "../../../generated/prisma/client";
 
-export class PrismaStudentRepository implements Pick<StudentRepository, "add" | "findById"> {
+export class PrismaStudentRepository implements StudentRepository {
   constructor(
-    private readonly prisma: { student: Pick<Prisma.TransactionClient["student"], "create" | "findUnique"> },
+    private readonly prisma: {
+      student: Pick<Prisma.TransactionClient["student"], "create" | "findUnique" | "updateMany">;
+    },
   ) {}
 
   async findById(id: UniqueEntityId): Promise<Student | null> {
@@ -57,5 +60,22 @@ export class PrismaStudentRepository implements Pick<StudentRepository, "add" | 
         },
       },
     });
+  }
+
+  async save(student: Student): Promise<void> {
+    const result = await this.prisma.student.updateMany({
+      where: { userId: student.id.toString(), approvalStatus: ApprovalStatus.PENDING },
+      data: {
+        approvalStatus: student.approvalStatus,
+        approvedBy: student.decidedBy?.toString() ?? null,
+        approvedAt: student.decidedAt,
+        rejectionReason: student.rejectionReason,
+        updatedAt: student.updatedAt,
+      },
+    });
+
+    if (result.count === 0) {
+      throw new InvalidStatusTransitionError("A candidatura não está mais pendente");
+    }
   }
 }
