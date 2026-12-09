@@ -1,0 +1,95 @@
+import type { StudentApplicationCorrectionRequest } from "../../application/identity/Student";
+import { Student } from "../../domain/identity/entities/student.entity";
+import { ApprovalStatus, EducationLevel, SchoolSituation } from "../../domain/identity/enums";
+import { UniqueEntityId } from "../../domain/shared/unique-entity-id";
+import { InMemoryStudentApplicationCorrectionRepository } from "./in-memory-student-application-correction.repository";
+import { InMemoryStudentRepository } from "./in-memory-student.repository";
+
+async function setup() {
+  const now = new Date("2026-12-09T12:00:00Z");
+  const students = new InMemoryStudentRepository();
+  const repository = new InMemoryStudentApplicationCorrectionRepository(students);
+  const student = Student.create(
+    {
+      userId: new UniqueEntityId(),
+      birthDate: new Date("2007-01-01"),
+      educationLevel: EducationLevel.HIGH_SCHOOL_3,
+      schoolName: "Escola Estadual",
+      schoolSituation: SchoolSituation.STUDYING,
+      emergencyContact: { name: "Joana Silva", relationship: "mãe", phone: "81988887777", isGuardian: true },
+    },
+    new Date("2026-12-08T12:00:00Z"),
+  );
+  await students.add(student);
+
+  const request: StudentApplicationCorrectionRequest = {
+    id: new UniqueEntityId(),
+    studentId: student.id,
+    coordinatorId: new UniqueEntityId(),
+    fields: ["schoolName"],
+    tokenHash: "token-hash",
+    createdAt: now,
+    expiresAt: new Date("2026-12-16T12:00:00Z"),
+  };
+  return { students, repository, student, request };
+}
+
+describe("InMemoryStudentApplicationCorrectionRepository", () => {
+  it("stores the request and updates the application status and timestamp", async () => {
+    const { students, repository, student, request } = await setup();
+
+    await expect(repository.createForPendingApplication(request)).resolves.toBe(true);
+    expect(repository.items).toEqual([request]);
+    expect((await students.findById(student.id))?.toJSON()).toEqual({
+      ...student.toJSON(),
+      approvalStatus: ApprovalStatus.CORRECTION_REQUESTED,
+      updatedAt: request.createdAt,
+    });
+  });
+
+  it("does not store a request for an unknown application", async () => {
+    const { repository, request } = await setup();
+
+    await expect(repository.createForPendingApplication({ ...request, studentId: new UniqueEntityId() })).resolves.toBe(
+      false,
+    );
+    expect(repository.items).toHaveLength(0);
+  });
+
+  it("does not store a request for an approved application", async () => {
+    const { students, repository, student, request } = await setup();
+    student.approve(request.coordinatorId, request.createdAt);
+    await students.save(student);
+
+    await expect(repository.createForPendingApplication(request)).resolves.toBe(false);
+    expect(repository.items).toHaveLength(0);
+    expect((await students.findById(student.id))?.approvalStatus).toBe(ApprovalStatus.APPROVED);
+  });
+
+  it("stores only one request when two submissions target the same application", async () => {
+    const { repository, request } = await setup();
+    const second = { ...request, id: new UniqueEntityId(), tokenHash: "other-hash" };
+
+    await expect(
+      Promise.all([repository.createForPendingApplication(request), repository.createForPendingApplication(second)]),
+    ).resolves.toEqual([true, false]);
+    expect(repository.items).toEqual([request]);
+  });
+
+  it("keeps stored dates and fields independent of the input and returned items", async () => {
+    const { repository, request } = await setup();
+    const fields = ["schoolName"] as const;
+    const mutableFields = [...fields];
+    await repository.createForPendingApplication({ ...request, fields: mutableFields });
+
+    mutableFields.pop();
+    request.createdAt.setUTCFullYear(2030);
+    repository.items[0]!.expiresAt.setUTCFullYear(2030);
+
+    expect(repository.items[0]).toMatchObject({
+      fields: ["schoolName"],
+      createdAt: new Date("2026-12-09T12:00:00Z"),
+      expiresAt: new Date("2026-12-16T12:00:00Z"),
+    });
+  });
+});
