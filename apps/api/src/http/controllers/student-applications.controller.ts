@@ -15,7 +15,7 @@ type RejectStudentApplication = Pick<RejectStudentApplicationUseCase, "execute">
 export const STUDENT_APPLICATIONS = new Token<ViewStudentApplication>("STUDENT_APPLICATIONS");
 export const REJECT_STUDENT_APPLICATION = new Token<RejectStudentApplication>("REJECT_STUDENT_APPLICATION");
 
-@Service()
+@Service({ transient: true })
 @JsonController("/student-applications")
 export class StudentApplicationsController {
   constructor(
