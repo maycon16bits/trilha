@@ -11,15 +11,15 @@ type CreateStudentInvitation = Pick<CreateStudentInvitationUseCase, "execute">;
 
 type AcceptStudentInvitation = Pick<AcceptStudentInvitationUseCase, "execute">;
 
-export const CREATE_STUDENT_INVITATION = new Token<CreateStudentInvitation | null>("CREATE_STUDENT_INVITATION");
-export const ACCEPT_STUDENT_INVITATION = new Token<AcceptStudentInvitation | null>("ACCEPT_STUDENT_INVITATION");
+export const CREATE_STUDENT_INVITATION = new Token<CreateStudentInvitation>("CREATE_STUDENT_INVITATION");
+export const ACCEPT_STUDENT_INVITATION = new Token<AcceptStudentInvitation>("ACCEPT_STUDENT_INVITATION");
 
 @Service()
 @JsonController("/invitations")
 export class InvitationsController {
   constructor(
-    @Inject(CREATE_STUDENT_INVITATION) private readonly createInvitation: CreateStudentInvitation | null,
-    @Inject(ACCEPT_STUDENT_INVITATION) private readonly acceptInvitation: AcceptStudentInvitation | null,
+    @Inject(CREATE_STUDENT_INVITATION) private readonly createInvitation: CreateStudentInvitation,
+    @Inject(ACCEPT_STUDENT_INVITATION) private readonly acceptInvitation: AcceptStudentInvitation,
   ) {}
 
   @Post()
@@ -30,7 +30,6 @@ export class InvitationsController {
     @CurrentUser({ required: true }) user: AuthenticatedUser,
     @Body({ required: true }) body: CreateStudentInvitationDto,
   ) {
-    if (!this.createInvitation) throw new NotFoundError();
     return this.createInvitation.execute({ coordinatorId: user.id, email: body.email, phone: body.phone });
   }
 
@@ -38,7 +37,6 @@ export class InvitationsController {
   @HttpCode(201)
   @Header("Cache-Control", "no-store")
   accept(@Body({ required: true }) body: AcceptStudentInvitationDto) {
-    if (!this.acceptInvitation) throw new NotFoundError();
     return this.acceptInvitation.execute({ ...body, birthDate: new Date(body.birthDate) });
   }
 }
