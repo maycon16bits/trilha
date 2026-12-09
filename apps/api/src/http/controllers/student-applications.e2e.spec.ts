@@ -139,6 +139,10 @@ describe("GET /student-applications/:studentId", () => {
   });
 
   it("returns 400 when the student ID is not a UUID", async () => {
-    await request(app).get("/student-applications/invalido").set("Authorization", bearer(coordinator)).expect(400);
+    const response = await request(app)
+      .get("/student-applications/invalido")
+      .set("Authorization", bearer(coordinator))
+      .expect(400);
+    expect(response.body.error.code).toBe("BAD_REQUEST");
   });
 });
