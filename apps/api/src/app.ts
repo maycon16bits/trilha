@@ -6,6 +6,7 @@ import type { AuthenticateUserUseCase } from "./application/identity/Auth/authen
 import { AUTHENTICATE_USER, AuthController } from "./http/controllers/auth.controller";
 import {
   REJECT_STUDENT_APPLICATION,
+  REQUEST_STUDENT_APPLICATION_CORRECTION,
   STUDENT_APPLICATIONS,
   StudentApplicationsController,
 } from "./http/controllers/student-applications.controller";
@@ -19,6 +20,7 @@ import type { CreateStudentInvitationUseCase } from "./application/identity/Stud
 import type {
   AcceptStudentInvitationUseCase,
   RejectStudentApplicationUseCase,
+  RequestStudentApplicationCorrectionUseCase,
   ViewStudentApplicationUseCase,
 } from "./application/identity/Student";
 import { ErrorHandlerMiddleware } from "./http/middleware/error-handler.middleware";
@@ -37,6 +39,7 @@ type AppDependencies = {
   createStudentInvitation?: Pick<CreateStudentInvitationUseCase, "execute">;
   viewStudentApplication?: Pick<ViewStudentApplicationUseCase, "execute">;
   rejectStudentApplication?: Pick<RejectStudentApplicationUseCase, "execute">;
+  requestStudentApplicationCorrection?: Pick<RequestStudentApplicationCorrectionUseCase, "execute">;
   currentUserChecker?: RoutingControllersOptions["currentUserChecker"];
   controllers?: RoutingControllersOptions["controllers"];
 };
@@ -49,11 +52,14 @@ export function createApp({
   acceptStudentInvitation,
   viewStudentApplication,
   rejectStudentApplication,
+  requestStudentApplicationCorrection,
   currentUserChecker = ({ request }: { request: AuthenticatedRequest }) => request.authenticatedUser,
   controllers = [
     HealthController,
     ...(createStudentInvitation || acceptStudentInvitation ? [InvitationsController] : []),
-    ...(viewStudentApplication || rejectStudentApplication ? [StudentApplicationsController] : []),
+    ...(viewStudentApplication || rejectStudentApplication || requestStudentApplicationCorrection
+      ? [StudentApplicationsController]
+      : []),
     ...(authenticateUser ? [AuthController] : []),
   ],
 }: AppDependencies) {
@@ -61,6 +67,7 @@ export function createApp({
   Container.set(ACCEPT_STUDENT_INVITATION, acceptStudentInvitation ?? null);
   Container.set(STUDENT_APPLICATIONS, viewStudentApplication ?? null);
   Container.set(REJECT_STUDENT_APPLICATION, rejectStudentApplication ?? null);
+  Container.set(REQUEST_STUDENT_APPLICATION_CORRECTION, requestStudentApplicationCorrection ?? null);
   if (authenticateUser) {
     Container.set(AUTHENTICATE_USER, authenticateUser);
   }

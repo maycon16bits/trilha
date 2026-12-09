@@ -3,12 +3,14 @@ import { AuthenticateUserUseCase } from "./application/identity/Auth/authenticat
 import {
   AcceptStudentInvitationUseCase,
   RejectStudentApplicationUseCase,
+  RequestStudentApplicationCorrectionUseCase,
   ViewStudentApplicationUseCase,
 } from "./application/identity/Student";
 import { CreateStudentInvitationUseCase } from "./application/identity/Student/create-student-invitation.use-case";
 import { StaffProfile } from "./domain/identity/entities/staff-profile.entity";
 import { PrismaInvitationRepository } from "./infrastructure/database/repositories/prisma-invitation.repository";
 import { PrismaStudentRegistrationRepository } from "./infrastructure/database/repositories/prisma-student-registration.repository";
+import { PrismaStudentApplicationCorrectionRepository } from "./infrastructure/database/repositories/prisma-student-application-correction.repository";
 import { PrismaStudentRepository } from "./infrastructure/database/repositories/prisma-student.repository";
 import { PrismaUserRepository } from "./infrastructure/database/repositories/prisma-user.repository";
 import { CryptoService } from "./infrastructure/security/crypto.service";
@@ -49,6 +51,12 @@ const app = createApp({
   authenticateUser,
   viewStudentApplication: new ViewStudentApplicationUseCase(users, students),
   rejectStudentApplication: new RejectStudentApplicationUseCase(users, students),
+  requestStudentApplicationCorrection: new RequestStudentApplicationCorrectionUseCase(
+    users,
+    students,
+    new PrismaStudentApplicationCorrectionRepository(prisma),
+    crypto,
+  ),
   accessTokenVerifier: accessTokens,
 });
 
