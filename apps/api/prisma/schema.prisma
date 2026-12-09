@@ -49,6 +49,7 @@ enum UserStatus {
 
 enum ApprovalStatus {
   PENDING
+  CORRECTION_REQUESTED
   APPROVED
   REJECTED
 
@@ -161,6 +162,7 @@ model User {
   rollCalls       RollCall[]    @relation("RollCallRegisteredBy")
   excusedAbsences Attendance[]  @relation("AttendanceExcusedBy")
   auditLogs       AuditLog[]
+  requestedStudentCorrections StudentApplicationCorrection[]
 
   @@index([role, status])
   @@map("users")
@@ -183,6 +185,7 @@ model Student {
   user     User          @relation(fields: [userId], references: [id])
   approver StaffProfile? @relation("StudentApprovedBy", fields: [approvedBy], references: [userId])
 
+  correctionRequests StudentApplicationCorrection[]
   emergencyContact EmergencyContact? // obrigatório para todo aluno (RN-24), garantido pelo caso de uso
   enrollments      Enrollment[]
   attempts         Attempt[]
@@ -191,6 +194,22 @@ model Student {
 
   @@index([approvalStatus])
   @@map("students")
+}
+
+model StudentApplicationCorrection {
+  id            String   @id @db.Uuid
+  studentId     String   @map("student_id") @db.Uuid
+  coordinatorId String   @map("coordinator_id") @db.Uuid
+  fields        String[]
+  tokenHash     String   @unique @map("token_hash")
+  createdAt     DateTime @map("created_at") @db.Timestamptz(3)
+  expiresAt     DateTime @map("expires_at") @db.Timestamptz(3)
+
+  student     Student @relation(fields: [studentId], references: [userId])
+  coordinator User    @relation(fields: [coordinatorId], references: [id])
+
+  @@index([studentId])
+  @@map("student_application_corrections")
 }
 
 model EmergencyContact {
