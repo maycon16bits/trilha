@@ -5,6 +5,7 @@ import { PRISMA, type QueryClient } from "./infrastructure/database/tokens";
 import type { AuthenticateUserUseCase } from "./application/identity/Auth/authenticate-user.use-case";
 import { AUTHENTICATE_USER, AuthController } from "./http/controllers/auth.controller";
 import {
+  REJECT_STUDENT_APPLICATION,
   STUDENT_APPLICATIONS,
   StudentApplicationsController,
 } from "./http/controllers/student-applications.controller";
@@ -15,7 +16,11 @@ import {
   InvitationsController,
 } from "./http/controllers/invitations.controller";
 import type { CreateStudentInvitationUseCase } from "./application/identity/Student/create-student-invitation.use-case";
-import type { AcceptStudentInvitationUseCase, ViewStudentApplicationUseCase } from "./application/identity/Student";
+import type {
+  AcceptStudentInvitationUseCase,
+  RejectStudentApplicationUseCase,
+  ViewStudentApplicationUseCase,
+} from "./application/identity/Student";
 import { ErrorHandlerMiddleware } from "./http/middleware/error-handler.middleware";
 
 import {
@@ -31,6 +36,7 @@ type AppDependencies = {
   acceptStudentInvitation?: Pick<AcceptStudentInvitationUseCase, "execute">;
   createStudentInvitation?: Pick<CreateStudentInvitationUseCase, "execute">;
   viewStudentApplication?: Pick<ViewStudentApplicationUseCase, "execute">;
+  rejectStudentApplication?: Pick<RejectStudentApplicationUseCase, "execute">;
   currentUserChecker?: RoutingControllersOptions["currentUserChecker"];
   controllers?: RoutingControllersOptions["controllers"];
 };
@@ -42,19 +48,19 @@ export function createApp({
   createStudentInvitation,
   acceptStudentInvitation,
   viewStudentApplication,
+  rejectStudentApplication,
   currentUserChecker = ({ request }: { request: AuthenticatedRequest }) => request.authenticatedUser,
   controllers = [
     HealthController,
     ...(createStudentInvitation || acceptStudentInvitation ? [InvitationsController] : []),
-    ...(viewStudentApplication ? [StudentApplicationsController] : []),
+    ...(viewStudentApplication || rejectStudentApplication ? [StudentApplicationsController] : []),
     ...(authenticateUser ? [AuthController] : []),
   ],
 }: AppDependencies) {
   Container.set(CREATE_STUDENT_INVITATION, createStudentInvitation ?? null);
   Container.set(ACCEPT_STUDENT_INVITATION, acceptStudentInvitation ?? null);
-  if (viewStudentApplication) {
-    Container.set(STUDENT_APPLICATIONS, viewStudentApplication);
-  }
+  Container.set(STUDENT_APPLICATIONS, viewStudentApplication ?? null);
+  Container.set(REJECT_STUDENT_APPLICATION, rejectStudentApplication ?? null);
   if (authenticateUser) {
     Container.set(AUTHENTICATE_USER, authenticateUser);
   }

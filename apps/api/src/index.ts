@@ -1,6 +1,10 @@
 import "reflect-metadata";
 import { AuthenticateUserUseCase } from "./application/identity/Auth/authenticate-user.use-case";
-import { AcceptStudentInvitationUseCase, ViewStudentApplicationUseCase } from "./application/identity/Student";
+import {
+  AcceptStudentInvitationUseCase,
+  RejectStudentApplicationUseCase,
+  ViewStudentApplicationUseCase,
+} from "./application/identity/Student";
 import { CreateStudentInvitationUseCase } from "./application/identity/Student/create-student-invitation.use-case";
 import { StaffProfile } from "./domain/identity/entities/staff-profile.entity";
 import { PrismaInvitationRepository } from "./infrastructure/database/repositories/prisma-invitation.repository";
@@ -37,12 +41,14 @@ const acceptStudentInvitation = new AcceptStudentInvitationUseCase(
   users,
   new PrismaStudentRegistrationRepository(prisma),
 );
+const students = new PrismaStudentRepository(prisma);
 const app = createApp({
   prisma,
   createStudentInvitation,
   acceptStudentInvitation,
   authenticateUser,
-  viewStudentApplication: new ViewStudentApplicationUseCase(users, new PrismaStudentRepository(prisma)),
+  viewStudentApplication: new ViewStudentApplicationUseCase(users, students),
+  rejectStudentApplication: new RejectStudentApplicationUseCase(users, students),
   accessTokenVerifier: accessTokens,
 });
 
