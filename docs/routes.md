@@ -8,6 +8,7 @@
 | `POST /invitations/accept` | Público com token de convite de aluno | `201` com `userId` e `approvalStatus` |
 | `GET /student-applications/:studentId` | Coordenador ativo | `200` com `user` e `student` |
 | `POST /student-applications/:studentId/reject` | Coordenador ativo | `200` com `studentId` e `approvalStatus` |
+| `POST /student-applications/:studentId/request-correction` | Coordenador ativo | `201` com `correctionRequestId`, `studentId`, `approvalStatus`, `token` e `expiresAt` |
 
 ## Verificar a API
 
@@ -143,3 +144,42 @@ A candidatura deve estar em `PENDING`. A rejeição é definitiva e registra o m
 | `403` | O papel no JWT não permite rejeitar candidaturas |
 | `404` | Candidatura do aluno não encontrada (`STUDENT_APPLICATION_NOT_FOUND`) |
 | `409` | A candidatura já foi decidida (`INVALID_STATUS_TRANSITION`) |
+
+## Solicitar correção de candidatura de aluno
+
+Use o `accessToken` de um coordenador ativo no cabeçalho `Authorization`. Substitua `:studentId` pelo UUID retornado em `userId` no aceite do convite. A candidatura deve estar em `PENDING`. Envie em `fields` uma lista com pelo menos um campo a liberar para correção.
+
+```bash
+curl -X POST http://localhost:3000/student-applications/c1a20b66-605b-4ba8-a7b7-d876ff2f1afa/request-correction \
+  -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer <accessToken>' \
+  -d '{"fields":["schoolName","emergencyContact.phone"]}'
+```
+
+| Dados | Campos aceitos em `fields` |
+|---|---|
+| Conta do aluno | `name` (nome completo) |
+| Formulário do aluno | `birthDate`, `educationLevel`, `schoolName`, `schoolSituation`, `schoolType` |
+| Contato de emergência | `emergencyContact.name`, `emergencyContact.relationship`, `emergencyContact.phone`, `emergencyContact.isGuardian` |
+
+Cada campo do contato de emergência é selecionado individualmente. Se a lista incluir um campo fora da tabela, a API rejeita a solicitação inteira.
+
+Ao retornar `201`, a candidatura passa para `CORRECTION_REQUESTED`. O token de correção expira em sete dias, e a resposta tem o cabeçalho `Cache-Control: no-store`.
+
+```json
+{
+  "correctionRequestId": "47eec0c3-d83c-46b5-a893-98be89fb85a1",
+  "studentId": "c1a20b66-605b-4ba8-a7b7-d876ff2f1afa",
+  "approvalStatus": "CORRECTION_REQUESTED",
+  "token": "<token-de-correcao>",
+  "expiresAt": "2026-12-16T12:00:00.000Z"
+}
+```
+
+| Status | Motivo |
+|---|---|
+| `400` | ID do aluno fora do formato UUID (`BAD_REQUEST`) ou lista de campos ausente, vazia ou com campo inválido (`INVALID_STUDENT`) |
+| `401` | JWT ausente, inválido ou expirado, ou conta do coordenador ausente, inativa ou sem o papel de coordenador |
+| `403` | O papel no JWT não permite solicitar correções |
+| `404` | Candidatura do aluno não encontrada (`STUDENT_APPLICATION_NOT_FOUND`) |
+| `409` | A candidatura está fora de `PENDING` (`INVALID_STATUS_TRANSITION`) |
