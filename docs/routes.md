@@ -7,6 +7,7 @@
 | `POST /invitations` | Coordenador ativo com perfil de equipe | `201` com `invitationId`, `token` e `expiresAt` |
 | `POST /invitations/accept` | Público com token de convite de aluno | `201` com `userId` e `approvalStatus` |
 | `GET /student-applications/:studentId` | Coordenador ativo | `200` com `user` e `student` |
+| `POST /student-applications/:studentId/reject` | Coordenador ativo | `200` com `studentId` e `approvalStatus` |
 
 ## Verificar a API
 
@@ -114,3 +115,31 @@ A resposta `200` contém os dados da conta em `user` e os dados do formulário e
 | `401` | JWT ausente, inválido ou expirado, ou conta do coordenador ausente, inativa ou sem o papel de coordenador |
 | `403` | O papel no JWT não permite consultar candidaturas |
 | `404` | Candidatura do aluno não encontrada (`STUDENT_APPLICATION_NOT_FOUND`) |
+
+## Rejeitar candidatura de aluno
+
+Use o `accessToken` de um coordenador ativo no cabeçalho `Authorization`. Substitua `:studentId` pelo UUID retornado em `userId` no aceite do convite. O campo `reason` é obrigatório e deve conter texto além de espaços em branco.
+
+```bash
+curl -X POST http://localhost:3000/student-applications/c1a20b66-605b-4ba8-a7b7-d876ff2f1afa/reject \
+  -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer <accessToken>' \
+  -d '{"reason":"Os dados apresentados pertencem a outra pessoa."}'
+```
+
+A candidatura deve estar em `PENDING`. A rejeição é definitiva e registra o motivo, o coordenador e a data da decisão. A resposta `200` tem o cabeçalho `Cache-Control: no-store`.
+
+```json
+{
+  "studentId": "c1a20b66-605b-4ba8-a7b7-d876ff2f1afa",
+  "approvalStatus": "REJECTED"
+}
+```
+
+| Status | Motivo |
+|---|---|
+| `400` | ID do aluno fora do formato UUID (`BAD_REQUEST`) ou motivo ausente, em branco ou fora do tipo texto (`INVALID_STUDENT`) |
+| `401` | JWT ausente, inválido ou expirado, ou conta do coordenador ausente, inativa ou sem o papel de coordenador |
+| `403` | O papel no JWT não permite rejeitar candidaturas |
+| `404` | Candidatura do aluno não encontrada (`STUDENT_APPLICATION_NOT_FOUND`) |
+| `409` | A candidatura já foi decidida (`INVALID_STATUS_TRANSITION`) |
