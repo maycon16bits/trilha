@@ -8,6 +8,8 @@ import {
   REJECT_STUDENT_APPLICATION,
   REQUEST_STUDENT_APPLICATION_CORRECTION,
   STUDENT_APPLICATIONS,
+  SUBMIT_STUDENT_APPLICATION_CORRECTION,
+  VIEW_STUDENT_APPLICATION_CORRECTION,
   StudentApplicationsController,
 } from "./http/controllers/student-applications.controller";
 import { HealthController } from "./http/controllers/health.controller";
@@ -22,6 +24,8 @@ import type {
   RejectStudentApplicationUseCase,
   RequestStudentApplicationCorrectionUseCase,
   ViewStudentApplicationUseCase,
+  ViewStudentApplicationCorrectionUseCase,
+  SubmitStudentApplicationCorrectionUseCase,
 } from "./application/identity/Student";
 import { ErrorHandlerMiddleware } from "./http/middleware/error-handler.middleware";
 
@@ -40,6 +44,8 @@ type AppDependencies = {
   viewStudentApplication?: Pick<ViewStudentApplicationUseCase, "execute">;
   rejectStudentApplication?: Pick<RejectStudentApplicationUseCase, "execute">;
   requestStudentApplicationCorrection?: Pick<RequestStudentApplicationCorrectionUseCase, "execute">;
+  viewStudentApplicationCorrection?: Pick<ViewStudentApplicationCorrectionUseCase, "execute">;
+  submitStudentApplicationCorrection?: Pick<SubmitStudentApplicationCorrectionUseCase, "execute">;
   currentUserChecker?: RoutingControllersOptions["currentUserChecker"];
   controllers?: RoutingControllersOptions["controllers"];
 };
@@ -53,11 +59,17 @@ export function createApp({
   viewStudentApplication,
   rejectStudentApplication,
   requestStudentApplicationCorrection,
+  viewStudentApplicationCorrection,
+  submitStudentApplicationCorrection,
   currentUserChecker = ({ request }: { request: AuthenticatedRequest }) => request.authenticatedUser,
   controllers = [
     HealthController,
     ...(createStudentInvitation || acceptStudentInvitation ? [InvitationsController] : []),
-    ...(viewStudentApplication || rejectStudentApplication || requestStudentApplicationCorrection
+    ...(viewStudentApplication ||
+    rejectStudentApplication ||
+    requestStudentApplicationCorrection ||
+    viewStudentApplicationCorrection ||
+    submitStudentApplicationCorrection
       ? [StudentApplicationsController]
       : []),
     ...(authenticateUser ? [AuthController] : []),
@@ -68,6 +80,8 @@ export function createApp({
   Container.set(STUDENT_APPLICATIONS, viewStudentApplication ?? null);
   Container.set(REJECT_STUDENT_APPLICATION, rejectStudentApplication ?? null);
   Container.set(REQUEST_STUDENT_APPLICATION_CORRECTION, requestStudentApplicationCorrection ?? null);
+  Container.set(VIEW_STUDENT_APPLICATION_CORRECTION, viewStudentApplicationCorrection ?? null);
+  Container.set(SUBMIT_STUDENT_APPLICATION_CORRECTION, submitStudentApplicationCorrection ?? null);
   if (authenticateUser) {
     Container.set(AUTHENTICATE_USER, authenticateUser);
   }
