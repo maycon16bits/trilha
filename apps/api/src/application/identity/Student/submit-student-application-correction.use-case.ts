@@ -1,6 +1,7 @@
 import { InvalidStudentError } from "../../../domain/errors/invalid-student.error";
 import { EmergencyContact } from "../../../domain/identity/entities/emergency-contact.entity";
 import { Student } from "../../../domain/identity/entities/student.entity";
+import type { User } from "../../../domain/identity/entities/user.entity";
 import { ApprovalStatus, EducationLevel, SchoolSituation, SchoolType } from "../../../domain/identity/enums";
 import {
   STUDENT_APPLICATION_CORRECTION_FIELDS,
@@ -46,11 +47,24 @@ export class SubmitStudentApplicationCorrectionUseCase {
 
   async execute({ token, changes }: { token: string; changes: unknown }) {
     const { request, user, student } = await loadCorrection(this.access, token);
+    const { changedFields, values } = this.parseAllowedChanges(changes, request.fields);
+    const now = new Date();
+    const validated = this.validateCorrectedStudent(student, values, now);
+    const name = this.applyNameCorrection(user, values, now);
+    const corrected = this.restoreCorrectedStudent(student, validated);
+
+    if (!(await this.access.corrections.complete({ request, student: corrected, changedFields, name, now })))
+      throw new StudentApplicationCorrectionUnavailableError();
+
+    return { studentId: student.id.toString(), approvalStatus: ApprovalStatus.PENDING };
+  }
+
+  private parseAllowedChanges(changes: unknown, allowedFields: readonly StudentApplicationCorrectionField[]) {
     if (!changes || typeof changes !== "object" || Array.isArray(changes) || Object.keys(changes).length === 0) {
       throw new InvalidStudentError("Envie pelo menos um campo para correção");
     }
 
-    const allowed = new Set<string>(request.fields);
+    const allowed = new Set<string>(allowedFields);
     const changedFields = new Set(
       STUDENT_APPLICATION_CORRECTION_FIELDS.filter((field) => Object.hasOwn(changes, field)),
     );
@@ -60,12 +74,14 @@ export class SubmitStudentApplicationCorrectionUseCase {
       }
     }
 
-    const values = new Map(Object.entries(changes));
+    return { changedFields, values: new Map<string, unknown>(Object.entries(changes)) };
+  }
+
+  private validateCorrectedStudent(student: Student, values: ReadonlyMap<string, unknown>, now: Date): Student {
     function read<T>(field: StudentApplicationCorrectionField, current: T, validate: (value: unknown) => T): T {
       return values.has(field) ? validate(values.get(field)) : current;
     }
 
-    const now = new Date();
     const currentContact = student.emergencyContact.toJSON();
     const contact = {
       name: read("emergencyContact.name", currentContact.name, (value) => text(value, "emergencyContact.name")),
@@ -78,7 +94,7 @@ export class SubmitStudentApplicationCorrectionUseCase {
         return value;
       }),
     };
-    const validated = Student.create(
+    return Student.create(
       {
         userId: student.id,
         birthDate: read("birthDate", student.birthDate, birthDate),
@@ -96,14 +112,17 @@ export class SubmitStudentApplicationCorrectionUseCase {
       },
       now,
     );
+  }
 
-    let name: string | undefined;
-    if (values.has("name")) {
-      user.correctFullName(text(values.get("name"), "name"), now);
-      name = user.name;
-    }
+  private applyNameCorrection(user: User, values: ReadonlyMap<string, unknown>, now: Date): string | undefined {
+    if (!values.has("name")) return undefined;
 
-    const corrected = Student.restore(
+    user.correctFullName(text(values.get("name"), "name"), now);
+    return user.name;
+  }
+
+  private restoreCorrectedStudent(student: Student, validated: Student): Student {
+    return Student.restore(
       {
         ...validated.toJSON(),
         decidedBy: student.decidedBy,
@@ -118,10 +137,5 @@ export class SubmitStudentApplicationCorrectionUseCase {
       },
       student.id,
     );
-
-    if (!(await this.access.corrections.complete({ request, student: corrected, changedFields, name, now })))
-      throw new StudentApplicationCorrectionUnavailableError();
-
-    return { studentId: student.id.toString(), approvalStatus: ApprovalStatus.PENDING };
   }
 }

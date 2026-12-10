@@ -1,5 +1,6 @@
 import { ConflictError } from "../../../domain/errors/conflict.error";
 import { UnauthorizedError } from "../../../domain/errors/unauthorized.error";
+import { StaffProfile, User } from "../../../domain/identity/entities";
 import { Invitation } from "../../../domain/identity/entities/invitation.entity";
 import { UserRole, UserStatus } from "../../../domain/identity/enums";
 import { InvitationRepository, StaffProfileRepository, UserRepository } from "../../../domain/identity/repositories";
@@ -31,21 +32,7 @@ export class CreateStudentInvitationUseCase {
   async execute(
     input: CreateStudentInvitationInput,
   ): Promise<{ invitationId: string; token: string; expiresAt: Date }> {
-    const coordinatorId = new UniqueEntityId(input.coordinatorId);
-    const coordinator = await this.users.findById(coordinatorId);
-
-    if (!coordinator) {
-      throw new UnauthorizedError("Apenas coordenadores podem criar convites");
-    }
-
-    if (coordinator?.role !== UserRole.COORDINATOR || coordinator.status !== UserStatus.ACTIVE) {
-      throw new UnauthorizedError("Apenas coordenadores ativos podem criar convites");
-    }
-
-    const staffProfile = await this.staffProfiles.findById(coordinatorId);
-    if (!staffProfile) {
-      throw new UnauthorizedError("O coordenador precisa ter um perfil de equipe");
-    }
+    const staffProfile = await this.findStaffProfile(input.coordinatorId);
 
     const email = Email.create(input.email);
     const phone = Phone.create(input.phone);
@@ -74,5 +61,25 @@ export class CreateStudentInvitationUseCase {
     await this.invitations.add(invitation);
 
     return { invitationId: invitation.id.toString(), token, expiresAt: invitation.expiresAt };
+  }
+
+  private async findStaffProfile(id: string): Promise<StaffProfile> {
+    const coordinatorId = new UniqueEntityId(id);
+    const coordinator = await this.users.findById(coordinatorId);
+
+    if (!coordinator) {
+      throw new UnauthorizedError("Apenas coordenadores podem criar convites");
+    }
+
+    if (coordinator?.role !== UserRole.COORDINATOR || coordinator.status !== UserStatus.ACTIVE) {
+      throw new UnauthorizedError("Apenas coordenadores ativos podem criar convites");
+    }
+
+    const staffProfile = await this.staffProfiles.findById(coordinatorId);
+    if (!staffProfile) {
+      throw new UnauthorizedError("O coordenador precisa ter um perfil de equipe");
+    }
+
+    return staffProfile;
   }
 }
