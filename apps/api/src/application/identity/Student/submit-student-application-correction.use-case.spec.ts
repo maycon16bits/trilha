@@ -8,7 +8,6 @@ import { InMemoryUserRepository } from "../../../test/repositories/in-memory-use
 import { STUDENT_APPLICATION_CORRECTION_FIELDS } from "./request-student-application-correction.use-case";
 import { StudentApplicationCorrectionUnavailableError } from "./student-application-correction";
 import { SubmitStudentApplicationCorrectionUseCase } from "./submit-student-application-correction.use-case";
-import { ViewStudentApplicationCorrectionUseCase } from "./view-student-application-correction.use-case";
 
 async function setup(
   fields: readonly (typeof STUDENT_APPLICATION_CORRECTION_FIELDS)[number][] = ["name", "emergencyContact.phone"],
@@ -55,7 +54,6 @@ async function setup(
     expiresAt,
   });
   return {
-    view: new ViewStudentApplicationCorrectionUseCase(access),
     submit: new SubmitStudentApplicationCorrectionUseCase(access),
     users,
     students,
@@ -65,52 +63,12 @@ async function setup(
     token,
     tokenHash,
     expiresAt,
-    fields,
   };
 }
 
-describe("ViewStudentApplicationCorrectionUseCase", () => {
-  it("returns the previous form values and allowed fields without consuming the token", async () => {
-    const { view, token, student, user, fields, expiresAt } = await setup();
-    const expected = {
-      fields,
-      expiresAt,
-      form: {
-        name: user.name,
-        birthDate: "2007-01-01",
-        educationLevel: student.educationLevel,
-        schoolName: student.schoolName,
-        schoolSituation: student.schoolSituation,
-        schoolType: student.schoolType,
-        emergencyContact: student.emergencyContact.toJSON(),
-      },
-    };
-    await expect(view.execute({ token })).resolves.toEqual(expected);
-    await expect(view.execute({ token })).resolves.toEqual(expected);
-  });
-
-  it("rejects an unknown token", async () => {
-    const { view } = await setup();
-    await expect(view.execute({ token: "unknown" })).rejects.toThrow(StudentApplicationCorrectionUnavailableError);
-  });
-
-  it("rejects the token at expiration", async () => {
-    const { view, submit, token, expiresAt } = await setup();
-    const clock = jest.spyOn(Date, "now").mockReturnValue(expiresAt.getTime());
-    try {
-      await expect(view.execute({ token })).rejects.toThrow(StudentApplicationCorrectionUnavailableError);
-      await expect(submit.execute({ token, changes: { name: "Ana Silva" } })).rejects.toThrow(
-        StudentApplicationCorrectionUnavailableError,
-      );
-    } finally {
-      clock.mockRestore();
-    }
-  });
-});
-
 describe("SubmitStudentApplicationCorrectionUseCase", () => {
   it("updates allowed fields across records, keeps other fields and consumes the token", async () => {
-    const { view, submit, users, students, corrections, user, student, token, tokenHash } = await setup();
+    const { submit, users, students, corrections, user, student, token, tokenHash } = await setup();
     const input = { token, changes: { name: " Ana   Silva ", "emergencyContact.phone": "81977776666" } };
     await expect(submit.execute(input)).resolves.toEqual({
       studentId: user.id.toString(),
@@ -131,8 +89,19 @@ describe("SubmitStudentApplicationCorrectionUseCase", () => {
     });
     expect(corrected?.schoolName).toBe(student.schoolName);
     await expect(corrections.findByTokenHash(tokenHash)).resolves.toMatchObject({ completedAt: expect.any(Date) });
-    await expect(view.execute({ token })).rejects.toThrow(StudentApplicationCorrectionUnavailableError);
     await expect(submit.execute(input)).rejects.toThrow(StudentApplicationCorrectionUnavailableError);
+  });
+
+  it("rejects the token at expiration", async () => {
+    const { submit, token, expiresAt } = await setup();
+    const clock = jest.spyOn(Date, "now").mockReturnValue(expiresAt.getTime());
+    try {
+      await expect(submit.execute({ token, changes: { name: "Ana Silva" } })).rejects.toThrow(
+        StudentApplicationCorrectionUnavailableError,
+      );
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it("rejects the entire patch if a nested field was not allowed", async () => {
@@ -154,9 +123,9 @@ describe("SubmitStudentApplicationCorrectionUseCase", () => {
     { "emergencyContact.isGuardian": "false" },
     {},
   ])("rejects invalid corrections %j and keeps the token available", async (changes) => {
-    const { submit, view, token } = await setup(STUDENT_APPLICATION_CORRECTION_FIELDS);
+    const { submit, corrections, tokenHash, token } = await setup(STUDENT_APPLICATION_CORRECTION_FIELDS);
     await expect(submit.execute({ token, changes })).rejects.toThrow();
-    await expect(view.execute({ token })).resolves.toBeDefined();
+    await expect(corrections.findByTokenHash(tokenHash)).resolves.toMatchObject({ completedAt: null });
   });
 
   it("accepts supported enum values, an absent school type and an explicit false guardian flag", async () => {
