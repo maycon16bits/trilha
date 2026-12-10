@@ -1,5 +1,9 @@
-import type { StudentApplicationCorrectionRequest } from "../../../application/identity/Student";
-import { ApprovalStatus } from "../../../domain/identity/enums";
+import type {
+  CompleteStudentApplicationCorrection,
+  StudentApplicationCorrectionRequest,
+} from "../../../application/identity/Student";
+import { Student } from "../../../domain/identity/entities/student.entity";
+import { ApprovalStatus, EducationLevel, SchoolSituation } from "../../../domain/identity/enums";
 import { UniqueEntityId } from "../../../domain/shared/unique-entity-id";
 import type { Prisma, PrismaClient } from "../../../generated/prisma/client";
 import { PrismaStudentApplicationCorrectionRepository } from "./prisma-student-application-correction.repository";
@@ -7,15 +11,22 @@ import { PrismaStudentApplicationCorrectionRepository } from "./prisma-student-a
 function setup() {
   const updateMany = jest.fn().mockResolvedValue({ count: 1 });
   const create = jest.fn().mockResolvedValue({});
+  const claim = jest.fn().mockResolvedValue({ count: 1 });
+  const findUnique = jest.fn();
+  const updateContact = jest.fn();
+  const updateUser = jest.fn();
   const transaction = {
     student: { updateMany },
-    studentApplicationCorrection: { create },
+    studentApplicationCorrection: { create, updateMany: claim },
+    emergencyContact: { update: updateContact },
+    user: { update: updateUser },
   };
   const $transaction = jest.fn(async (work: (client: Prisma.TransactionClient) => Promise<unknown>) =>
     work(transaction as unknown as Prisma.TransactionClient),
   );
   const repository = new PrismaStudentApplicationCorrectionRepository({
     $transaction: $transaction as unknown as PrismaClient["$transaction"],
+    studentApplicationCorrection: { findUnique } as unknown as PrismaClient["studentApplicationCorrection"],
   });
   const request: StudentApplicationCorrectionRequest = {
     id: new UniqueEntityId(),
@@ -26,7 +37,25 @@ function setup() {
     createdAt: new Date("2026-12-09T12:00:00Z"),
     expiresAt: new Date("2026-12-16T12:00:00Z"),
   };
-  return { repository, request, $transaction, updateMany, create };
+  const student = Student.create(
+    {
+      userId: request.studentId,
+      birthDate: new Date("2007-01-01"),
+      educationLevel: EducationLevel.HIGH_SCHOOL_3,
+      schoolName: "Escola Estadual",
+      schoolSituation: SchoolSituation.STUDYING,
+      emergencyContact: { name: "Joana Silva", relationship: "mãe", phone: "81988887777", isGuardian: true },
+    },
+    request.createdAt,
+  );
+  const input: CompleteStudentApplicationCorrection = {
+    request: { ...request, completedAt: null },
+    student,
+    changedFields: new Set(["schoolName", "emergencyContact.phone", "name"]),
+    name: "Maria Silva",
+    now: request.createdAt,
+  };
+  return { repository, request, $transaction, updateMany, create, claim, findUnique, updateContact, updateUser, input };
 }
 
 describe("PrismaStudentApplicationCorrectionRepository", () => {
@@ -67,5 +96,71 @@ describe("PrismaStudentApplicationCorrectionRepository", () => {
     create.mockRejectedValue(error);
 
     await expect(repository.createForPendingApplication(request)).rejects.toBe(error);
+  });
+
+  it("looks up the request by hash and restores its identifiers", async () => {
+    const { repository, request, findUnique } = setup();
+    findUnique
+      .mockResolvedValueOnce({
+        ...request,
+        id: request.id.toString(),
+        studentId: request.studentId.toString(),
+        coordinatorId: request.coordinatorId.toString(),
+        completedAt: null,
+      })
+      .mockResolvedValueOnce(null);
+
+    await expect(repository.findByTokenHash(request.tokenHash)).resolves.toEqual({ ...request, completedAt: null });
+    expect(findUnique).toHaveBeenCalledWith({ where: { tokenHash: request.tokenHash } });
+    await expect(repository.findByTokenHash("missing")).resolves.toBeNull();
+  });
+
+  it("claims a valid request and saves the corrected records in the same transaction", async () => {
+    const { repository, request, input, $transaction, claim, updateMany, updateContact, updateUser } = setup();
+    const studentId = request.studentId.toString();
+
+    await expect(repository.complete(input)).resolves.toBe(true);
+    expect($transaction).toHaveBeenCalledTimes(1);
+    expect(claim).toHaveBeenCalledWith({
+      where: { id: request.id.toString(), studentId, completedAt: null, expiresAt: { gt: input.now } },
+      data: { completedAt: input.now },
+    });
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { userId: studentId, approvalStatus: ApprovalStatus.CORRECTION_REQUESTED },
+      data: expect.objectContaining({ approvalStatus: ApprovalStatus.PENDING, schoolName: input.student.schoolName }),
+    });
+    expect(updateContact).toHaveBeenCalledWith({
+      where: { studentId },
+      data: { phone: input.student.emergencyContact.phone.value },
+    });
+    expect(updateUser).toHaveBeenCalledWith({
+      where: { id: studentId },
+      data: { name: input.name, updatedAt: input.now },
+    });
+  });
+
+  it("does not update records if the request cannot be claimed", async () => {
+    const { repository, input, claim, updateMany, updateContact, updateUser } = setup();
+    claim.mockResolvedValue({ count: 0 });
+    await expect(repository.complete(input)).resolves.toBe(false);
+    for (const update of [updateMany, updateContact, updateUser]) expect(update).not.toHaveBeenCalled();
+  });
+
+  it("rejects the transaction callback when the application is no longer awaiting correction", async () => {
+    const { repository, input, $transaction, updateMany, updateContact } = setup();
+    updateMany.mockResolvedValue({ count: 0 });
+    await expect(repository.complete(input)).resolves.toBe(false);
+    await expect($transaction.mock.results[0]?.value).rejects.toMatchObject({
+      code: "STUDENT_APPLICATION_CORRECTION_UNAVAILABLE",
+    });
+    expect(updateContact).not.toHaveBeenCalled();
+  });
+
+  it("propagates a write failure from the completion transaction", async () => {
+    const { repository, input, updateContact, updateUser } = setup();
+    const error = new Error("Contact update failed");
+    updateContact.mockRejectedValue(error);
+    await expect(repository.complete(input)).rejects.toBe(error);
+    expect(updateUser).not.toHaveBeenCalled();
   });
 });

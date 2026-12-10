@@ -95,6 +95,16 @@ export class User extends BaseEntity<UserProps> {
     return new Date(this.props.updatedAt);
   }
 
+  correctFullName(value: string, now: Date): void {
+    const name = value.trim().replace(/\s+/g, " ");
+    User.assertValidName(name);
+    if (!name.includes(" ")) {
+      throw new InvalidUserError("Informe o nome completo do aluno");
+    }
+    this.props.name = name;
+    this.props.updatedAt = new Date(now);
+  }
+
   deactivate(now: Date): void {
     this.changeStatus(UserStatus.ACTIVE, UserStatus.INACTIVE, now);
   }

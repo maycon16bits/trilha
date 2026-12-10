@@ -1,23 +1,59 @@
 import type {
+  CompleteStudentApplicationCorrection,
+  StoredStudentApplicationCorrection,
+  StudentApplicationCorrectionReader,
+  StudentApplicationCorrectionWriter,
   StudentApplicationCorrectionRequest,
   StudentApplicationCorrectionRequestRepository,
 } from "../../application/identity/Student";
+import { ApprovalStatus } from "../../domain/identity/enums";
+import type { InMemoryUserRepository } from "./in-memory-user.repository";
 import type { InMemoryStudentRepository } from "./in-memory-student.repository";
 
-export class InMemoryStudentApplicationCorrectionRepository implements StudentApplicationCorrectionRequestRepository {
-  private readonly requests: StudentApplicationCorrectionRequest[] = [];
+export class InMemoryStudentApplicationCorrectionRepository
+  implements
+    StudentApplicationCorrectionRequestRepository,
+    StudentApplicationCorrectionReader,
+    StudentApplicationCorrectionWriter
+{
+  private readonly requests: StoredStudentApplicationCorrection[] = [];
 
-  constructor(private readonly students: InMemoryStudentRepository) {}
+  constructor(
+    private readonly students: InMemoryStudentRepository,
+    private readonly users?: InMemoryUserRepository,
+  ) {}
 
   get items(): readonly StudentApplicationCorrectionRequest[] {
-    return this.requests.map((request) => this.copy(request));
+    return this.requests.map(({ completedAt: _completedAt, ...request }) => this.copy(request));
   }
 
   async createForPendingApplication(request: StudentApplicationCorrectionRequest): Promise<boolean> {
     const savedRequest = this.copy(request);
     if (!this.students.markCorrectionRequested(savedRequest.studentId, savedRequest.createdAt)) return false;
 
-    this.requests.push(savedRequest);
+    this.requests.push({ ...savedRequest, completedAt: null });
+    return true;
+  }
+
+  async findByTokenHash(tokenHash: string): Promise<StoredStudentApplicationCorrection | null> {
+    const request = this.requests.find((item) => item.tokenHash === tokenHash);
+    if (!request) return null;
+    return { ...this.copy(request), completedAt: request.completedAt && new Date(request.completedAt) };
+  }
+
+  async complete({ request, student, name, now }: CompleteStudentApplicationCorrection): Promise<boolean> {
+    const currentStudent = await this.students.findById(request.studentId);
+    if (currentStudent?.approvalStatus !== ApprovalStatus.CORRECTION_REQUESTED) return false;
+
+    const stored = this.requests.find((item) => item.id.equals(request.id) && item.studentId.equals(request.studentId));
+    if (!stored || stored.completedAt || stored.expiresAt <= now) return false;
+
+    if (name !== undefined) {
+      if (!this.users) throw new Error("O repositório de usuários é necessário para corrigir o nome");
+      this.users.saveCorrectedName(request.studentId, name, now);
+    }
+    stored.completedAt = new Date(now);
+    await this.students.save(student);
     return true;
   }
 

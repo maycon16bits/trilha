@@ -1,4 +1,7 @@
-import type { StudentApplicationCorrectionRequest } from "../../application/identity/Student";
+import type {
+  CompleteStudentApplicationCorrection,
+  StudentApplicationCorrectionRequest,
+} from "../../application/identity/Student";
 import { Student } from "../../domain/identity/entities/student.entity";
 import { ApprovalStatus, EducationLevel, SchoolSituation } from "../../domain/identity/enums";
 import { UniqueEntityId } from "../../domain/shared/unique-entity-id";
@@ -91,5 +94,44 @@ describe("InMemoryStudentApplicationCorrectionRepository", () => {
       createdAt: new Date("2026-12-09T12:00:00Z"),
       expiresAt: new Date("2026-12-16T12:00:00Z"),
     });
+  });
+
+  it("finds a request by token hash", async () => {
+    const { repository, request } = await setup();
+    await repository.createForPendingApplication(request);
+
+    await expect(repository.findByTokenHash(request.tokenHash)).resolves.toEqual({ ...request, completedAt: null });
+    await expect(repository.findByTokenHash("missing")).resolves.toBeNull();
+  });
+
+  it("completes an open request only once and returns the application to pending", async () => {
+    const { repository, request, student, students } = await setup();
+    await repository.createForPendingApplication(request);
+    const input: CompleteStudentApplicationCorrection = {
+      request: { ...request, completedAt: null },
+      student,
+      changedFields: new Set(["schoolName"]),
+      now: request.createdAt,
+    };
+
+    await expect(Promise.all([repository.complete(input), repository.complete(input)])).resolves.toEqual([true, false]);
+    await expect(repository.findByTokenHash(request.tokenHash)).resolves.toMatchObject({ completedAt: input.now });
+    expect((await students.findById(student.id))?.approvalStatus).toBe(ApprovalStatus.PENDING);
+  });
+
+  it("does not consume an expired request", async () => {
+    const { repository, request, student, students } = await setup();
+    await repository.createForPendingApplication(request);
+
+    await expect(
+      repository.complete({
+        request: { ...request, completedAt: null },
+        student,
+        changedFields: new Set(["schoolName"]),
+        now: request.expiresAt,
+      }),
+    ).resolves.toBe(false);
+    await expect(repository.findByTokenHash(request.tokenHash)).resolves.toMatchObject({ completedAt: null });
+    expect((await students.findById(student.id))?.approvalStatus).toBe(ApprovalStatus.CORRECTION_REQUESTED);
   });
 });

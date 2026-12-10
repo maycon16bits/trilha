@@ -1,0 +1,127 @@
+import { InvalidStudentError } from "../../../domain/errors/invalid-student.error";
+import { EmergencyContact } from "../../../domain/identity/entities/emergency-contact.entity";
+import { Student } from "../../../domain/identity/entities/student.entity";
+import { ApprovalStatus, EducationLevel, SchoolSituation, SchoolType } from "../../../domain/identity/enums";
+import {
+  STUDENT_APPLICATION_CORRECTION_FIELDS,
+  type StudentApplicationCorrectionField,
+} from "./request-student-application-correction.use-case";
+import {
+  loadCorrection,
+  StudentApplicationCorrectionUnavailableError,
+  type CorrectionAccess,
+  type StudentApplicationCorrectionWriter,
+} from "./student-application-correction";
+
+function invalidField(field: string) {
+  return new InvalidStudentError(`Valor inválido para ${field}`);
+}
+
+function text(value: unknown, field: string): string {
+  if (typeof value !== "string") throw invalidField(field);
+  return value;
+}
+
+function enumValue<T extends string>(value: unknown, values: readonly T[], field: string): T {
+  const match = values.find((candidate) => candidate === value);
+  if (match === undefined) throw invalidField(field);
+  return match;
+}
+
+function birthDate(value: unknown): Date {
+  const date = text(value, "birthDate");
+  const parsed = new Date(date + "T00:00:00.000Z");
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    !Number.isFinite(parsed.getTime()) ||
+    parsed.toISOString().slice(0, 10) !== date
+  ) {
+    throw invalidField("birthDate");
+  }
+  return parsed;
+}
+
+export class SubmitStudentApplicationCorrectionUseCase {
+  constructor(private readonly access: CorrectionAccess & { corrections: StudentApplicationCorrectionWriter }) {}
+
+  async execute({ token, changes }: { token: string; changes: unknown }) {
+    const { request, user, student } = await loadCorrection(this.access, token);
+    if (!changes || typeof changes !== "object" || Array.isArray(changes) || Object.keys(changes).length === 0) {
+      throw new InvalidStudentError("Envie pelo menos um campo para correção");
+    }
+
+    const allowed = new Set<string>(request.fields);
+    const changedFields = new Set(
+      STUDENT_APPLICATION_CORRECTION_FIELDS.filter((field) => Object.hasOwn(changes, field)),
+    );
+    for (const field of Object.keys(changes)) {
+      if (!allowed.has(field) || !changedFields.has(field as StudentApplicationCorrectionField)) {
+        throw new InvalidStudentError(`O campo ${field} não foi liberado para correção`);
+      }
+    }
+
+    const values = new Map(Object.entries(changes));
+    function read<T>(field: StudentApplicationCorrectionField, current: T, validate: (value: unknown) => T): T {
+      return values.has(field) ? validate(values.get(field)) : current;
+    }
+
+    const now = new Date();
+    const currentContact = student.emergencyContact.toJSON();
+    const contact = {
+      name: read("emergencyContact.name", currentContact.name, (value) => text(value, "emergencyContact.name")),
+      relationship: read("emergencyContact.relationship", currentContact.relationship, (value) =>
+        text(value, "emergencyContact.relationship"),
+      ),
+      phone: read("emergencyContact.phone", currentContact.phone, (value) => text(value, "emergencyContact.phone")),
+      isGuardian: read("emergencyContact.isGuardian", currentContact.isGuardian, (value) => {
+        if (typeof value !== "boolean") throw invalidField("emergencyContact.isGuardian");
+        return value;
+      }),
+    };
+    const validated = Student.create(
+      {
+        userId: student.id,
+        birthDate: read("birthDate", student.birthDate, birthDate),
+        educationLevel: read("educationLevel", student.educationLevel, (value) =>
+          enumValue(value, Object.values(EducationLevel), "educationLevel"),
+        ),
+        schoolName: read("schoolName", student.schoolName, (value) => text(value, "schoolName")),
+        schoolSituation: read("schoolSituation", student.schoolSituation, (value) =>
+          enumValue(value, Object.values(SchoolSituation), "schoolSituation"),
+        ),
+        schoolType: read("schoolType", student.schoolType, (value) =>
+          value === null ? null : enumValue(value, Object.values(SchoolType), "schoolType"),
+        ),
+        emergencyContact: contact,
+      },
+      now,
+    );
+
+    let name: string | undefined;
+    if (values.has("name")) {
+      user.correctFullName(text(values.get("name"), "name"), now);
+      name = user.name;
+    }
+
+    const corrected = Student.restore(
+      {
+        ...validated.toJSON(),
+        decidedBy: student.decidedBy,
+        emergencyContact: EmergencyContact.restore(
+          {
+            ...validated.emergencyContact.toJSON(),
+            phone: validated.emergencyContact.phone,
+          },
+          student.emergencyContact.id,
+        ),
+        createdAt: student.createdAt,
+      },
+      student.id,
+    );
+
+    if (!(await this.access.corrections.complete({ request, student: corrected, changedFields, name, now })))
+      throw new StudentApplicationCorrectionUnavailableError();
+
+    return { studentId: student.id.toString(), approvalStatus: ApprovalStatus.PENDING };
+  }
+}

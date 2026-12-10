@@ -69,6 +69,12 @@ export class InMemoryUserRepository implements UserRepository {
     );
   }
 
+  saveCorrectedName(id: UniqueEntityId, name: string, now: Date): void {
+    const stored = this.users.get(id.toString());
+    if (!stored) throw new ConflictError("User not found for update", "USER_UPDATE_CONFLICT");
+    stored.correctFullName(name, now);
+  }
+
   remove(id: UniqueEntityId): void {
     this.users.delete(id.toString());
   }

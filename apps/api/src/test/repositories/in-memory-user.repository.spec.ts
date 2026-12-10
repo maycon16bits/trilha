@@ -22,6 +22,22 @@ describe("InMemoryUserRepository", () => {
     repository = new InMemoryUserRepository();
   });
 
+  describe("saveCorrectedName", () => {
+    it("persists the corrected name without changing other account data", async () => {
+      const user = makeUser();
+      await repository.add(user);
+      repository.saveCorrectedName(user.id, "  Ana   Silva  ", expiresAt);
+
+      const saved = await repository.findById(user.id);
+      expect(saved?.toJSON()).toEqual({ ...user.toJSON(), name: "Ana Silva", updatedAt: expiresAt });
+      expect(saved?.passwordHash).toBe(user.passwordHash);
+    });
+
+    it("rejects updates to an unknown account", () => {
+      expect(() => repository.saveCorrectedName(new UniqueEntityId(), "Ana Silva", expiresAt)).toThrow();
+    });
+  });
+
   describe("findById", () => {
     it("finds the correct user by ID", async () => {
       const user = makeUser();

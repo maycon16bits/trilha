@@ -1,12 +1,24 @@
 import type {
+  CompleteStudentApplicationCorrection,
+  StoredStudentApplicationCorrection,
+  StudentApplicationCorrectionReader,
+  StudentApplicationCorrectionWriter,
+  StudentApplicationCorrectionField,
   StudentApplicationCorrectionRequest,
   StudentApplicationCorrectionRequestRepository,
 } from "../../../application/identity/Student";
+import { StudentApplicationCorrectionUnavailableError } from "../../../application/identity/Student";
+import { UniqueEntityId } from "../../../domain/shared/unique-entity-id";
 import { ApprovalStatus } from "../../../domain/identity/enums";
 import type { PrismaClient } from "../../../generated/prisma/client";
 
-export class PrismaStudentApplicationCorrectionRepository implements StudentApplicationCorrectionRequestRepository {
-  constructor(private readonly prisma: Pick<PrismaClient, "$transaction">) {}
+export class PrismaStudentApplicationCorrectionRepository
+  implements
+    StudentApplicationCorrectionRequestRepository,
+    StudentApplicationCorrectionReader,
+    StudentApplicationCorrectionWriter
+{
+  constructor(private readonly prisma: Pick<PrismaClient, "$transaction" | "studentApplicationCorrection">) {}
 
   async createForPendingApplication(request: StudentApplicationCorrectionRequest): Promise<boolean> {
     return this.prisma.$transaction(async (transaction) => {
@@ -30,5 +42,68 @@ export class PrismaStudentApplicationCorrectionRepository implements StudentAppl
       });
       return true;
     });
+  }
+
+  async findByTokenHash(tokenHash: string): Promise<StoredStudentApplicationCorrection | null> {
+    const row = await this.prisma.studentApplicationCorrection.findUnique({ where: { tokenHash } });
+    return (
+      row && {
+        ...row,
+        id: new UniqueEntityId(row.id),
+        studentId: new UniqueEntityId(row.studentId),
+        coordinatorId: new UniqueEntityId(row.coordinatorId),
+        fields: row.fields as StudentApplicationCorrectionField[],
+      }
+    );
+  }
+
+  async complete({
+    request,
+    student,
+    changedFields,
+    name,
+    now,
+  }: CompleteStudentApplicationCorrection): Promise<boolean> {
+    try {
+      return await this.prisma.$transaction(async (transaction) => {
+        const studentId = request.studentId.toString();
+        const claimed = await transaction.studentApplicationCorrection.updateMany({
+          where: { id: request.id.toString(), studentId, completedAt: null, expiresAt: { gt: now } },
+          data: { completedAt: now },
+        });
+        if (claimed.count === 0) return false;
+
+        const updated = await transaction.student.updateMany({
+          where: { userId: studentId, approvalStatus: ApprovalStatus.CORRECTION_REQUESTED },
+          data: {
+            birthDate: changedFields.has("birthDate") ? student.birthDate : undefined,
+            educationLevel: changedFields.has("educationLevel") ? student.educationLevel : undefined,
+            schoolName: changedFields.has("schoolName") ? student.schoolName : undefined,
+            schoolSituation: changedFields.has("schoolSituation") ? student.schoolSituation : undefined,
+            schoolType: changedFields.has("schoolType") ? student.schoolType : undefined,
+            approvalStatus: ApprovalStatus.PENDING,
+            updatedAt: now,
+          },
+        });
+        if (updated.count === 0) throw new StudentApplicationCorrectionUnavailableError();
+
+        const contactChanges = Object.entries(student.emergencyContact.toJSON()).filter(([field]) =>
+          changedFields.has(`emergencyContact.${field}` as StudentApplicationCorrectionField),
+        );
+        if (contactChanges.length > 0) {
+          await transaction.emergencyContact.update({
+            where: { studentId },
+            data: Object.fromEntries(contactChanges),
+          });
+        }
+        if (name !== undefined) {
+          await transaction.user.update({ where: { id: studentId }, data: { name, updatedAt: now } });
+        }
+        return true;
+      });
+    } catch (error) {
+      if (error instanceof StudentApplicationCorrectionUnavailableError) return false;
+      throw error;
+    }
   }
 }
