@@ -1,3 +1,12 @@
+import { Inject, Service } from "typedi";
+import {
+  USER_REPOSITORY,
+  STUDENT_REPOSITORY,
+  STUDENT_APPLICATION_CORRECTION_REPOSITORY,
+  CRYPTO_SERVICE,
+  STUDENT_APPLICATION_VALIDITY,
+  SEVEN_DAYS_IN_MS,
+} from "../../tokens";
 import { InvalidStatusTransitionError } from "../../../domain/errors/invalid-status-transition.error";
 import { InvalidStudentError } from "../../../domain/errors/invalid-student.error";
 import { StudentApplicationNotFoundError } from "../../../domain/errors/student-application-not-found.error";
@@ -22,8 +31,6 @@ export const STUDENT_APPLICATION_CORRECTION_FIELDS = [
 export type StudentApplicationCorrectionField = (typeof STUDENT_APPLICATION_CORRECTION_FIELDS)[number];
 
 const correctableFields: ReadonlySet<unknown> = new Set(STUDENT_APPLICATION_CORRECTION_FIELDS);
-const SEVEN_DAYS_IN_MS = 7 * 24 * 60 * 60 * 1000;
-
 interface RequestStudentApplicationCorrectionInput {
   coordinatorId: string;
   studentId: string;
@@ -53,13 +60,15 @@ function isCorrectableField(field: unknown): field is StudentApplicationCorrecti
   return correctableFields.has(field);
 }
 
+@Service()
 export class RequestStudentApplicationCorrectionUseCase {
   constructor(
-    private readonly users: Pick<UserRepository, "findById">,
-    private readonly students: Pick<StudentRepository, "findById">,
+    @Inject(USER_REPOSITORY) private readonly users: Pick<UserRepository, "findById">,
+    @Inject(STUDENT_REPOSITORY) private readonly students: Pick<StudentRepository, "findById">,
+    @Inject(STUDENT_APPLICATION_CORRECTION_REPOSITORY)
     private readonly corrections: StudentApplicationCorrectionRequestRepository,
-    private readonly tokens: CorrectionTokenService,
-    private readonly validityInMs = SEVEN_DAYS_IN_MS,
+    @Inject(CRYPTO_SERVICE) private readonly tokens: CorrectionTokenService,
+    @Inject(STUDENT_APPLICATION_VALIDITY) private readonly validityInMs = SEVEN_DAYS_IN_MS,
   ) {}
 
   async execute({ coordinatorId, studentId, fields }: RequestStudentApplicationCorrectionInput) {

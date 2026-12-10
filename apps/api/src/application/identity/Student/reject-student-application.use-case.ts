@@ -1,3 +1,5 @@
+import { Inject, Service } from "typedi";
+import { USER_REPOSITORY, STUDENT_REPOSITORY } from "../../tokens";
 import { InvalidStudentError } from "../../../domain/errors/invalid-student.error";
 import { StudentApplicationNotFoundError } from "../../../domain/errors/student-application-not-found.error";
 import { UnauthorizedError } from "../../../domain/errors/unauthorized.error";
@@ -11,10 +13,11 @@ interface RejectStudentApplicationInput {
   reason?: unknown;
 }
 
+@Service()
 export class RejectStudentApplicationUseCase {
   constructor(
-    private readonly users: Pick<UserRepository, "findById">,
-    private readonly students: Pick<StudentRepository, "findById" | "save">,
+    @Inject(USER_REPOSITORY) private readonly users: Pick<UserRepository, "findById">,
+    @Inject(STUDENT_REPOSITORY) private readonly students: Pick<StudentRepository, "findById" | "save">,
   ) {}
 
   async execute({ coordinatorId, studentId, reason }: RejectStudentApplicationInput) {

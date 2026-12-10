@@ -1,3 +1,4 @@
+import { Inject, Service, Token } from "typedi";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { UserRole } from "../../domain/identity/enums";
 
@@ -13,10 +14,13 @@ const TOKEN_PATTERN = /^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]{43})$
 
 type AccessTokenIdentity = { sub: string; role: UserRole };
 
+export const JWT_SIGNING_KEY = new Token<Buffer>("JWT_SIGNING_KEY");
+
+@Service()
 export class JwtAccessTokenService {
   private readonly key: Buffer;
 
-  constructor(key: Buffer) {
+  constructor(@Inject(JWT_SIGNING_KEY) key: Buffer) {
     if (key.length < MINIMUM_KEY_BYTES) {
       throw new Error("A chave de assinatura JWT deve ter pelo menos 32 bytes");
     }

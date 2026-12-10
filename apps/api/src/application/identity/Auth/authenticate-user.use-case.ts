@@ -1,3 +1,5 @@
+import { Inject, Service } from "typedi";
+import { USER_REPOSITORY, CRYPTO_SERVICE, ACCESS_TOKEN_SIGNER } from "../../tokens";
 import { UnauthorizedError } from "../../../domain/errors/unauthorized.error";
 import { UserStatus, type UserRole } from "../../../domain/identity/enums";
 import type { UserRepository } from "../../../domain/identity/repositories/user.repository";
@@ -16,11 +18,12 @@ interface AccessTokenSigner {
   sign(payload: { sub: string; role: UserRole }): string;
 }
 
+@Service()
 export class AuthenticateUserUseCase {
   constructor(
-    private readonly users: UserRepository,
-    private readonly passwords: PasswordVerifier,
-    private readonly tokens: AccessTokenSigner,
+    @Inject(USER_REPOSITORY) private readonly users: UserRepository,
+    @Inject(CRYPTO_SERVICE) private readonly passwords: PasswordVerifier,
+    @Inject(ACCESS_TOKEN_SIGNER) private readonly tokens: AccessTokenSigner,
   ) {}
 
   async execute(input: AuthenticateUserInput): Promise<{ accessToken: string }> {

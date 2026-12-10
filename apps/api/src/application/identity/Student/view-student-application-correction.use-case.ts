@@ -1,7 +1,10 @@
+import { Inject, Service } from "typedi";
+import { CORRECTION_ACCESS } from "../../tokens";
 import { loadCorrection, type CorrectionAccess } from "./student-application-correction";
 
+@Service()
 export class ViewStudentApplicationCorrectionUseCase {
-  constructor(private readonly access: CorrectionAccess) {}
+  constructor(@Inject(CORRECTION_ACCESS) private readonly access: CorrectionAccess) {}
 
   async execute({ token }: { token: string }) {
     const { request, user, student } = await loadCorrection(this.access, token);

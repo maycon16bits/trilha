@@ -1,3 +1,5 @@
+import { Inject, Service } from "typedi";
+import { PRISMA } from "../tokens";
 import { ConflictError } from "../../../domain/errors/conflict.error";
 import type { User } from "../../../domain/identity/entities/user.entity";
 import type { UserRepository } from "../../../domain/identity/repositories/user.repository";
@@ -6,8 +8,10 @@ import type { UniqueEntityId } from "../../../domain/shared/unique-entity-id";
 import { Prisma } from "../../../generated/prisma/client";
 import { userFromRow, userToRow } from "../mappers/user.mapper";
 
+@Service()
 export class PrismaUserRepository implements UserRepository {
   constructor(
+    @Inject(PRISMA)
     private readonly prisma: {
       user: Pick<Prisma.TransactionClient["user"], "findUnique" | "create" | "updateMany">;
     },

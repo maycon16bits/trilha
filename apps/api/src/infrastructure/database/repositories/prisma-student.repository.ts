@@ -1,3 +1,5 @@
+import { Inject, Service } from "typedi";
+import { PRISMA } from "../tokens";
 import { InvalidStatusTransitionError } from "../../../domain/errors/invalid-status-transition.error";
 import { EmergencyContact } from "../../../domain/identity/entities/emergency-contact.entity";
 import { ApprovalStatus, EducationLevel, SchoolSituation, SchoolType } from "../../../domain/identity/enums";
@@ -7,8 +9,10 @@ import { Student } from "../../../domain/identity/entities/student.entity";
 import type { StudentRepository } from "../../../domain/identity/repositories/student.repository";
 import type { Prisma } from "../../../generated/prisma/client";
 
+@Service()
 export class PrismaStudentRepository implements StudentRepository {
   constructor(
+    @Inject(PRISMA)
     private readonly prisma: {
       student: Pick<Prisma.TransactionClient["student"], "create" | "findUnique" | "updateMany">;
     },

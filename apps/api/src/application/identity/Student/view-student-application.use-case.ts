@@ -1,3 +1,5 @@
+import { Inject, Service } from "typedi";
+import { USER_REPOSITORY, STUDENT_REPOSITORY } from "../../tokens";
 import { StudentApplicationNotFoundError } from "../../../domain/errors/student-application-not-found.error";
 import { UnauthorizedError } from "../../../domain/errors/unauthorized.error";
 import { UserRole, UserStatus } from "../../../domain/identity/enums";
@@ -9,10 +11,11 @@ interface ViewStudentApplicationInput {
   studentId: string;
 }
 
+@Service()
 export class ViewStudentApplicationUseCase {
   constructor(
-    private readonly users: Pick<UserRepository, "findById">,
-    private readonly students: Pick<StudentRepository, "findById">,
+    @Inject(USER_REPOSITORY) private readonly users: Pick<UserRepository, "findById">,
+    @Inject(STUDENT_REPOSITORY) private readonly students: Pick<StudentRepository, "findById">,
   ) {}
 
   async execute({ coordinatorId, studentId }: ViewStudentApplicationInput) {

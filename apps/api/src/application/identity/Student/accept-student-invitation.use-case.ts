@@ -1,3 +1,5 @@
+import { Inject, Service } from "typedi";
+import { USER_REPOSITORY, INVITATION_REPOSITORY, STUDENT_REGISTRATION_REPOSITORY, CRYPTO_SERVICE } from "../../tokens";
 import { ConflictError } from "../../../domain/errors/conflict.error";
 import { InvalidInvitationError } from "../../../domain/errors/invalid-invitation.error";
 import type { Invitation } from "../../../domain/identity/entities/invitation.entity";
@@ -23,12 +25,13 @@ export interface StudentRegistrationRepository {
   save(user: User, student: Student, invitation: Invitation): Promise<void>;
 }
 
+@Service()
 export class AcceptStudentInvitationUseCase {
   constructor(
-    private readonly invitations: Pick<InvitationRepository, "findByTokenHash">,
-    private readonly credentials: InvitationCredentials,
-    private readonly users: Pick<UserRepository, "existsByEmail">,
-    private readonly registrations: StudentRegistrationRepository,
+    @Inject(INVITATION_REPOSITORY) private readonly invitations: Pick<InvitationRepository, "findByTokenHash">,
+    @Inject(CRYPTO_SERVICE) private readonly credentials: InvitationCredentials,
+    @Inject(USER_REPOSITORY) private readonly users: Pick<UserRepository, "existsByEmail">,
+    @Inject(STUDENT_REGISTRATION_REPOSITORY) private readonly registrations: StudentRegistrationRepository,
   ) {}
 
   async execute(input: AcceptStudentInvitationInput) {

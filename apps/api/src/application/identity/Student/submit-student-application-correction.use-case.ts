@@ -1,3 +1,5 @@
+import { Inject, Service } from "typedi";
+import { CORRECTION_ACCESS } from "../../tokens";
 import { InvalidStudentError } from "../../../domain/errors/invalid-student.error";
 import { EmergencyContact } from "../../../domain/identity/entities/emergency-contact.entity";
 import { Student } from "../../../domain/identity/entities/student.entity";
@@ -42,8 +44,12 @@ function birthDate(value: unknown): Date {
   return parsed;
 }
 
+@Service()
 export class SubmitStudentApplicationCorrectionUseCase {
-  constructor(private readonly access: CorrectionAccess & { corrections: StudentApplicationCorrectionWriter }) {}
+  constructor(
+    @Inject(CORRECTION_ACCESS)
+    private readonly access: CorrectionAccess & { corrections: StudentApplicationCorrectionWriter },
+  ) {}
 
   async execute({ token, changes }: { token: string; changes: unknown }) {
     const { request, user, student } = await loadCorrection(this.access, token);

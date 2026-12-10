@@ -1,3 +1,5 @@
+import { Inject, Service } from "typedi";
+import { PRISMA } from "../tokens";
 import type {
   CompleteStudentApplicationCorrection,
   StoredStudentApplicationCorrection,
@@ -12,13 +14,16 @@ import { UniqueEntityId } from "../../../domain/shared/unique-entity-id";
 import { ApprovalStatus } from "../../../domain/identity/enums";
 import type { PrismaClient } from "../../../generated/prisma/client";
 
+@Service()
 export class PrismaStudentApplicationCorrectionRepository
   implements
     StudentApplicationCorrectionRequestRepository,
     StudentApplicationCorrectionReader,
     StudentApplicationCorrectionWriter
 {
-  constructor(private readonly prisma: Pick<PrismaClient, "$transaction" | "studentApplicationCorrection">) {}
+  constructor(
+    @Inject(PRISMA) private readonly prisma: Pick<PrismaClient, "$transaction" | "studentApplicationCorrection">,
+  ) {}
 
   async createForPendingApplication(request: StudentApplicationCorrectionRequest): Promise<boolean> {
     return this.prisma.$transaction(async (transaction) => {

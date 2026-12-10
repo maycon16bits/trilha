@@ -1,3 +1,12 @@
+import { Inject, Service } from "typedi";
+import {
+  USER_REPOSITORY,
+  STAFF_PROFILE_REPOSITORY,
+  INVITATION_REPOSITORY,
+  CRYPTO_SERVICE,
+  STUDENT_APPLICATION_VALIDITY,
+  SEVEN_DAYS_IN_MS,
+} from "../../tokens";
 import { ConflictError } from "../../../domain/errors/conflict.error";
 import { UnauthorizedError } from "../../../domain/errors/unauthorized.error";
 import { StaffProfile, User } from "../../../domain/identity/entities";
@@ -18,15 +27,14 @@ interface InvitationTokenService {
   hashToken(token: string): string;
 }
 
-const SEVEN_DAYS_IN_MS = 7 * 24 * 60 * 60 * 1000;
-
+@Service()
 export class CreateStudentInvitationUseCase {
   constructor(
-    private readonly users: UserRepository,
-    private readonly staffProfiles: Pick<StaffProfileRepository, "findById">,
-    private readonly invitations: InvitationRepository,
-    private readonly tokens: InvitationTokenService,
-    private readonly validityInMs = SEVEN_DAYS_IN_MS,
+    @Inject(USER_REPOSITORY) private readonly users: UserRepository,
+    @Inject(STAFF_PROFILE_REPOSITORY) private readonly staffProfiles: Pick<StaffProfileRepository, "findById">,
+    @Inject(INVITATION_REPOSITORY) private readonly invitations: InvitationRepository,
+    @Inject(CRYPTO_SERVICE) private readonly tokens: InvitationTokenService,
+    @Inject(STUDENT_APPLICATION_VALIDITY) private readonly validityInMs = SEVEN_DAYS_IN_MS,
   ) {}
 
   async execute(
