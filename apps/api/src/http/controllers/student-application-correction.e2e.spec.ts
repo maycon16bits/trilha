@@ -1,9 +1,13 @@
-import request from "supertest";
-import { createApp } from "../../app";
 import {
+  ViewStudentApplicationUseCase,
+  RejectStudentApplicationUseCase,
+  RequestStudentApplicationCorrectionUseCase,
   SubmitStudentApplicationCorrectionUseCase,
   ViewStudentApplicationCorrectionUseCase,
 } from "../../application/identity/Student";
+import { StudentApplicationsController } from "./student-applications.controller";
+import request from "supertest";
+import { createApp } from "../../app";
 import { Student } from "../../domain/identity/entities/student.entity";
 import { User } from "../../domain/identity/entities/user.entity";
 import { ApprovalStatus, EducationLevel, SchoolSituation, UserRole } from "../../domain/identity/enums";
@@ -61,8 +65,14 @@ async function setup(validityInMs = 60_000) {
   const access = { users, students, corrections, tokens };
   const app = createApp({
     prisma: { $queryRaw: jest.fn() },
-    viewStudentApplicationCorrection: new ViewStudentApplicationCorrectionUseCase(access),
-    submitStudentApplicationCorrection: new SubmitStudentApplicationCorrectionUseCase(access),
+    controllers: [StudentApplicationsController],
+    services: [
+      { id: ViewStudentApplicationCorrectionUseCase, value: new ViewStudentApplicationCorrectionUseCase(access) },
+      { id: SubmitStudentApplicationCorrectionUseCase, value: new SubmitStudentApplicationCorrectionUseCase(access) },
+      { id: ViewStudentApplicationUseCase, value: null },
+      { id: RejectStudentApplicationUseCase, value: null },
+      { id: RequestStudentApplicationCorrectionUseCase, value: null },
+    ],
   });
   return { app, user, student, users, students, fields, authorization: `Bearer ${token}` };
 }

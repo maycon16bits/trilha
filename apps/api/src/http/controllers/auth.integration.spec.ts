@@ -1,3 +1,4 @@
+import { AuthController } from "./auth.controller";
 import { createHmac, randomBytes } from "node:crypto";
 import request from "supertest";
 import { createApp } from "../../app";
@@ -28,7 +29,13 @@ describe("POST /auth/login", () => {
     users = new PrismaUserRepository(prisma);
     app = createApp({
       prisma,
-      authenticateUser: new AuthenticateUserUseCase(users, crypto, new JwtAccessTokenService(key)),
+      controllers: [AuthController],
+      services: [
+        {
+          id: AuthenticateUserUseCase,
+          value: new AuthenticateUserUseCase(users, crypto, new JwtAccessTokenService(key)),
+        },
+      ],
     });
     passwordHash = await crypto.hashPassword(credentials.password);
   });

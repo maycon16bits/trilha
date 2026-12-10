@@ -1,15 +1,19 @@
 import "reflect-metadata";
-import { AuthenticateUserUseCase } from "./application/identity/Auth/authenticate-user.use-case";
+import type { ContainerInstance } from "typedi";
 import {
-  AcceptStudentInvitationUseCase,
-  RejectStudentApplicationUseCase,
-  RequestStudentApplicationCorrectionUseCase,
-  ViewStudentApplicationUseCase,
-  ViewStudentApplicationCorrectionUseCase,
-  SubmitStudentApplicationCorrectionUseCase,
-} from "./application/identity/Student";
-import { CreateStudentInvitationUseCase } from "./application/identity/Student/create-student-invitation.use-case";
-import { StaffProfile } from "./domain/identity/entities/staff-profile.entity";
+  ACCESS_TOKEN_SIGNER,
+  CORRECTION_ACCESS,
+  CRYPTO_SERVICE,
+  INVITATION_REPOSITORY,
+  SEVEN_DAYS_IN_MS,
+  STAFF_PROFILE_REPOSITORY,
+  STUDENT_APPLICATION_CORRECTION_REPOSITORY,
+  STUDENT_APPLICATION_VALIDITY,
+  STUDENT_REGISTRATION_REPOSITORY,
+  STUDENT_REPOSITORY,
+  USER_REPOSITORY,
+} from "./application/tokens";
+import { PrismaStaffProfileRepository } from "./infrastructure/database/repositories/prisma-staff-profile.repository";
 import { PrismaInvitationRepository } from "./infrastructure/database/repositories/prisma-invitation.repository";
 import { PrismaStudentRegistrationRepository } from "./infrastructure/database/repositories/prisma-student-registration.repository";
 import { PrismaStudentApplicationCorrectionRepository } from "./infrastructure/database/repositories/prisma-student-application-correction.repository";
@@ -23,47 +27,30 @@ import { createPrismaClient } from "./infrastructure/database/prisma";
 
 const env = loadEnv();
 const prisma = createPrismaClient(env.DATABASE_URL);
-const users = new PrismaUserRepository(prisma);
-const invitations = new PrismaInvitationRepository(prisma);
-const crypto = new CryptoService();
 const accessTokens = new JwtAccessTokenService(Buffer.from(env.JWT_SECRET, "hex"));
-const authenticateUser = new AuthenticateUserUseCase(users, crypto, accessTokens);
-const createStudentInvitation = new CreateStudentInvitationUseCase(
-  users,
-  {
-    async findById(id) {
-      const row = await prisma.staffProfile.findUnique({ where: { userId: id.toString() } });
-      return row ? StaffProfile.restore(row, id) : null;
-    },
-  },
-  invitations,
-  crypto,
-);
-const acceptStudentInvitation = new AcceptStudentInvitationUseCase(
-  invitations,
-  crypto,
-  users,
-  new PrismaStudentRegistrationRepository(prisma),
-);
-const students = new PrismaStudentRepository(prisma);
-const corrections = new PrismaStudentApplicationCorrectionRepository(prisma);
-const correctionAccess = { users, students, corrections, tokens: crypto };
 const app = createApp({
   prisma,
-  createStudentInvitation,
-  acceptStudentInvitation,
-  authenticateUser,
-  viewStudentApplication: new ViewStudentApplicationUseCase(users, students),
-  rejectStudentApplication: new RejectStudentApplicationUseCase(users, students),
-  requestStudentApplicationCorrection: new RequestStudentApplicationCorrectionUseCase(
-    users,
-    students,
-    corrections,
-    crypto,
-  ),
-  viewStudentApplicationCorrection: new ViewStudentApplicationCorrectionUseCase(correctionAccess),
-  submitStudentApplicationCorrection: new SubmitStudentApplicationCorrectionUseCase(correctionAccess),
   accessTokenVerifier: accessTokens,
+  services: [
+    { id: ACCESS_TOKEN_SIGNER, value: accessTokens },
+    { id: STUDENT_APPLICATION_VALIDITY, value: SEVEN_DAYS_IN_MS },
+    { id: USER_REPOSITORY, type: PrismaUserRepository },
+    { id: STUDENT_REPOSITORY, type: PrismaStudentRepository },
+    { id: STAFF_PROFILE_REPOSITORY, type: PrismaStaffProfileRepository },
+    { id: INVITATION_REPOSITORY, type: PrismaInvitationRepository },
+    { id: STUDENT_REGISTRATION_REPOSITORY, type: PrismaStudentRegistrationRepository },
+    { id: STUDENT_APPLICATION_CORRECTION_REPOSITORY, type: PrismaStudentApplicationCorrectionRepository },
+    { id: CRYPTO_SERVICE, type: CryptoService },
+    {
+      id: CORRECTION_ACCESS,
+      factory: (container: ContainerInstance) => ({
+        users: container.get(USER_REPOSITORY),
+        students: container.get(STUDENT_REPOSITORY),
+        corrections: container.get(STUDENT_APPLICATION_CORRECTION_REPOSITORY),
+        tokens: container.get(CRYPTO_SERVICE),
+      }),
+    },
+  ],
 });
 
 app.listen(env.PORT, () => {

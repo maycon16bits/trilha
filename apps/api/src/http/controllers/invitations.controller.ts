@@ -1,25 +1,18 @@
-import { Body, CurrentUser, Header, HttpCode, JsonController, NotFoundError, Post } from "routing-controllers";
-import { Inject, Service, Token } from "typedi";
-import type { AcceptStudentInvitationUseCase } from "../../application/identity/Student";
-import type { CreateStudentInvitationUseCase } from "../../application/identity/Student/create-student-invitation.use-case";
+import { Body, CurrentUser, Header, HttpCode, JsonController, Post } from "routing-controllers";
+import { Service } from "typedi";
+import { AcceptStudentInvitationUseCase } from "../../application/identity/Student";
+import { CreateStudentInvitationUseCase } from "../../application/identity/Student/create-student-invitation.use-case";
 import { UserRole } from "../../domain/identity/enums";
 import { Authenticated, type AuthenticatedUser } from "../middleware/authentication.middleware";
 import { AcceptStudentInvitationDto } from "../dtos/accept-student-invitation.dto";
 import { CreateStudentInvitationDto } from "../dtos/create-student-invitation.dto";
 
-type CreateStudentInvitation = Pick<CreateStudentInvitationUseCase, "execute">;
-
-type AcceptStudentInvitation = Pick<AcceptStudentInvitationUseCase, "execute">;
-
-export const CREATE_STUDENT_INVITATION = new Token<CreateStudentInvitation>("CREATE_STUDENT_INVITATION");
-export const ACCEPT_STUDENT_INVITATION = new Token<AcceptStudentInvitation>("ACCEPT_STUDENT_INVITATION");
-
 @Service()
 @JsonController("/invitations")
 export class InvitationsController {
   constructor(
-    @Inject(CREATE_STUDENT_INVITATION) private readonly createInvitation: CreateStudentInvitation,
-    @Inject(ACCEPT_STUDENT_INVITATION) private readonly acceptInvitation: AcceptStudentInvitation,
+    private readonly createInvitation: CreateStudentInvitationUseCase,
+    private readonly acceptInvitation: AcceptStudentInvitationUseCase,
   ) {}
 
   @Post()

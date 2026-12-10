@@ -1,3 +1,5 @@
+import { CreateStudentInvitationUseCase, AcceptStudentInvitationUseCase } from "../../application/identity/Student";
+import { InvitationsController } from "./invitations.controller";
 import { randomBytes } from "node:crypto";
 import request from "supertest";
 import { createApp } from "../../app";
@@ -11,7 +13,11 @@ describe("POST /invitations", () => {
   const app = createApp({
     prisma: { $queryRaw: jest.fn() },
     accessTokenVerifier: tokens,
-    createStudentInvitation: { execute },
+    controllers: [InvitationsController],
+    services: [
+      { id: CreateStudentInvitationUseCase, value: { execute } },
+      { id: AcceptStudentInvitationUseCase, value: null },
+    ],
   });
   const body = { email: "aluno@exemplo.com", phone: "81988888888" };
 

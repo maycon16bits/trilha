@@ -1,16 +1,12 @@
 import { Body, Header, HttpCode, JsonController, Post } from "routing-controllers";
-import { Inject, Service, Token } from "typedi";
-import type { AuthenticateUserUseCase } from "../../application/identity/Auth/authenticate-user.use-case";
+import { Service } from "typedi";
+import { AuthenticateUserUseCase } from "../../application/identity/Auth/authenticate-user.use-case";
 import { AuthenticateUserDto } from "../dtos/authenticate-user.dto";
-
-type AuthenticateUser = Pick<AuthenticateUserUseCase, "execute">;
-
-export const AUTHENTICATE_USER = new Token<AuthenticateUser>("AUTHENTICATE_USER");
 
 @Service()
 @JsonController("/auth")
 export class AuthController {
-  constructor(@Inject(AUTHENTICATE_USER) private readonly authenticateUser: AuthenticateUser) {}
+  constructor(private readonly authenticateUser: AuthenticateUserUseCase) {}
 
   @Post("/login")
   @HttpCode(200)

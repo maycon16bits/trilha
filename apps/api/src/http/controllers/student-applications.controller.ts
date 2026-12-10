@@ -6,12 +6,11 @@ import {
   HeaderParam,
   HttpCode,
   JsonController,
-  NotFoundError,
   Param,
   Post,
 } from "routing-controllers";
-import { Inject, Service, Token } from "typedi";
-import type {
+import { Service } from "typedi";
+import {
   RejectStudentApplicationUseCase,
   RequestStudentApplicationCorrectionUseCase,
   ViewStudentApplicationUseCase,
@@ -22,40 +21,19 @@ import { UserRole } from "../../domain/identity/enums";
 import type { RejectStudentApplicationDto } from "../dtos/reject-student-application.dto";
 import { Authenticated, type AuthenticatedUser } from "../middleware/authentication.middleware";
 
-type ViewStudentApplication = Pick<ViewStudentApplicationUseCase, "execute">;
-
-type RejectStudentApplication = Pick<RejectStudentApplicationUseCase, "execute">;
-
-type RequestCorrection = Pick<RequestStudentApplicationCorrectionUseCase, "execute">;
-
-export const REQUEST_STUDENT_APPLICATION_CORRECTION = new Token<RequestCorrection>(
-  "REQUEST_STUDENT_APPLICATION_CORRECTION",
-);
-
-type ViewCorrection = Pick<ViewStudentApplicationCorrectionUseCase, "execute">;
-type SubmitCorrection = Pick<SubmitStudentApplicationCorrectionUseCase, "execute">;
-
-export const VIEW_STUDENT_APPLICATION_CORRECTION = new Token<ViewCorrection>("VIEW_STUDENT_APPLICATION_CORRECTION");
-export const SUBMIT_STUDENT_APPLICATION_CORRECTION = new Token<SubmitCorrection>(
-  "SUBMIT_STUDENT_APPLICATION_CORRECTION",
-);
-
 function correctionToken(authorization?: string): string {
   return /^Bearer ([^\s]+)$/i.exec(authorization ?? "")?.[1] ?? "";
 }
-
-export const STUDENT_APPLICATIONS = new Token<ViewStudentApplication>("STUDENT_APPLICATIONS");
-export const REJECT_STUDENT_APPLICATION = new Token<RejectStudentApplication>("REJECT_STUDENT_APPLICATION");
 
 @Service({ transient: true })
 @JsonController("/student-applications")
 export class StudentApplicationsController {
   constructor(
-    @Inject(STUDENT_APPLICATIONS) private readonly viewApplication: ViewStudentApplication,
-    @Inject(REJECT_STUDENT_APPLICATION) private readonly rejectApplication: RejectStudentApplication,
-    @Inject(REQUEST_STUDENT_APPLICATION_CORRECTION) private readonly requestCorrection: RequestCorrection,
-    @Inject(VIEW_STUDENT_APPLICATION_CORRECTION) private readonly viewCorrection: ViewCorrection | null,
-    @Inject(SUBMIT_STUDENT_APPLICATION_CORRECTION) private readonly submitCorrection: SubmitCorrection | null,
+    private readonly viewApplication: ViewStudentApplicationUseCase,
+    private readonly rejectApplication: RejectStudentApplicationUseCase,
+    private readonly requestCorrection: RequestStudentApplicationCorrectionUseCase,
+    private readonly viewCorrection: ViewStudentApplicationCorrectionUseCase,
+    private readonly submitCorrection: SubmitStudentApplicationCorrectionUseCase,
   ) {}
 
   @Get("/:studentId")
@@ -91,7 +69,6 @@ export class StudentApplicationsController {
   @Get("/correction/form")
   @Header("Cache-Control", "no-store")
   viewApplicationCorrection(@HeaderParam("authorization") authorization?: string) {
-    if (!this.viewCorrection) throw new NotFoundError();
     return this.viewCorrection.execute({ token: correctionToken(authorization) });
   }
 
@@ -101,7 +78,6 @@ export class StudentApplicationsController {
     @HeaderParam("authorization") authorization?: string,
     @Body() body?: { changes?: unknown },
   ) {
-    if (!this.submitCorrection) throw new NotFoundError();
     return this.submitCorrection.execute({ token: correctionToken(authorization), changes: body?.changes });
   }
 }

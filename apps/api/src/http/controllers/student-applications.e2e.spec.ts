@@ -1,7 +1,14 @@
+import {
+  RejectStudentApplicationUseCase,
+  RequestStudentApplicationCorrectionUseCase,
+  ViewStudentApplicationCorrectionUseCase,
+  SubmitStudentApplicationCorrectionUseCase,
+  ViewStudentApplicationUseCase,
+} from "../../application/identity/Student";
+import { StudentApplicationsController } from "./student-applications.controller";
 import { randomBytes, randomUUID } from "node:crypto";
 import request from "supertest";
 import { createApp } from "../../app";
-import { ViewStudentApplicationUseCase } from "../../application/identity/Student";
 import { Student } from "../../domain/identity/entities/student.entity";
 import { User } from "../../domain/identity/entities/user.entity";
 import { EducationLevel, SchoolSituation, SchoolType, UserRole } from "../../domain/identity/enums";
@@ -61,11 +68,21 @@ describe("GET /student-applications/:studentId", () => {
     app = createApp({
       prisma: { $queryRaw: jest.fn() },
       accessTokenVerifier: tokens,
-      viewStudentApplication: new ViewStudentApplicationUseCase(users, {
-        async findById(id) {
-          return profile.id.equals(id) ? profile : null;
+      controllers: [StudentApplicationsController],
+      services: [
+        {
+          id: ViewStudentApplicationUseCase,
+          value: new ViewStudentApplicationUseCase(users, {
+            async findById(id) {
+              return profile.id.equals(id) ? profile : null;
+            },
+          }),
         },
-      }),
+        { id: RejectStudentApplicationUseCase, value: null },
+        { id: RequestStudentApplicationCorrectionUseCase, value: null },
+        { id: ViewStudentApplicationCorrectionUseCase, value: null },
+        { id: SubmitStudentApplicationCorrectionUseCase, value: null },
+      ],
     });
   });
 

@@ -1,6 +1,7 @@
+import { CreateStudentInvitationUseCase, AcceptStudentInvitationUseCase } from "../../application/identity/Student";
+import { InvitationsController } from "./invitations.controller";
 import request from "supertest";
 import { createApp } from "../../app";
-import { AcceptStudentInvitationUseCase } from "../../application/identity/Student";
 import { Invitation } from "../../domain/identity/entities/invitation.entity";
 import { User } from "../../domain/identity/entities/user.entity";
 import { UserRole } from "../../domain/identity/enums";
@@ -40,12 +41,19 @@ describe("POST /invitations/accept", () => {
     invitations = new PrismaInvitationRepository(prisma);
     app = createApp({
       prisma,
-      acceptStudentInvitation: new AcceptStudentInvitationUseCase(
-        invitations,
-        crypto,
-        users,
-        new PrismaStudentRegistrationRepository(prisma),
-      ),
+      controllers: [InvitationsController],
+      services: [
+        {
+          id: AcceptStudentInvitationUseCase,
+          value: new AcceptStudentInvitationUseCase(
+            invitations,
+            crypto,
+            users,
+            new PrismaStudentRegistrationRepository(prisma),
+          ),
+        },
+        { id: CreateStudentInvitationUseCase, value: null },
+      ],
     });
   });
 

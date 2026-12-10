@@ -1,10 +1,10 @@
+import { getFromContainer } from "routing-controllers";
 import request from "supertest";
 import { createApp } from "./app";
+import { AuthenticateUserUseCase } from "./application/identity/Auth/authenticate-user.use-case";
+import { AuthController } from "./http/controllers/auth.controller";
 
 describe("GET /health", () => {
-  // Um único mock: o typedi guarda uma instância só do controller, então o
-  // prisma entregue na primeira criação do app é o que vale. Mudamos o
-  // comportamento do mock em cada teste, em vez de criar outro.
   const queryRaw = jest.fn();
   const app = createApp({ prisma: { $queryRaw: queryRaw } as never });
 
@@ -25,4 +25,27 @@ describe("GET /health", () => {
     expect(res.status).toBe(503);
     expect(res.body).toEqual({ status: "error", database: "down" });
   });
+});
+
+it("resolves controller dependencies from the app handling the request", async () => {
+  const prisma = { $queryRaw: jest.fn() };
+  const firstApp = createApp({
+    prisma,
+    services: [
+      { id: AuthenticateUserUseCase, value: { execute: jest.fn().mockResolvedValue({ accessToken: "first" }) } },
+    ],
+  });
+  const secondApp = createApp({
+    prisma,
+    services: [
+      { id: AuthenticateUserUseCase, value: { execute: jest.fn().mockResolvedValue({ accessToken: "second" }) } },
+    ],
+  });
+  const credentials = { email: "aluno@example.com", password: "password" };
+
+  const firstController = getFromContainer(AuthController, { request: { app: firstApp }, response: {} });
+  const secondController = getFromContainer(AuthController, { request: { app: secondApp }, response: {} });
+
+  await expect(firstController.login(credentials)).resolves.toEqual({ accessToken: "first" });
+  await expect(secondController.login(credentials)).resolves.toEqual({ accessToken: "second" });
 });
