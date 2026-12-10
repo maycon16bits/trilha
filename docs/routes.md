@@ -9,6 +9,8 @@
 | `GET /student-applications/:studentId` | Coordenador ativo | `200` com `user` e `student` |
 | `POST /student-applications/:studentId/reject` | Coordenador ativo | `200` com `studentId` e `approvalStatus` |
 | `POST /student-applications/:studentId/request-correction` | Coordenador ativo | `201` com `correctionRequestId`, `studentId`, `approvalStatus`, `token` e `expiresAt` |
+| `GET /student-applications/correction/form` | Token de correção | `200` com `fields`, `expiresAt` e `form` |
+| `POST /student-applications/correction/submit` | Token de correção | `200` com `studentId` e `approvalStatus` |
 
 ## Verificar a API
 
@@ -183,3 +185,64 @@ Ao retornar `201`, a candidatura passa para `CORRECTION_REQUESTED`. O token de c
 | `403` | O papel no JWT não permite solicitar correções |
 | `404` | Candidatura do aluno não encontrada (`STUDENT_APPLICATION_NOT_FOUND`) |
 | `409` | A candidatura está fora de `PENDING` (`INVALID_STATUS_TRANSITION`) |
+
+## Consultar formulário de correção
+
+Envie o token retornado pela solicitação de correção como `Authorization: Bearer <token-de-correcao>`. O token de correção autoriza o acesso ao formulário sem login.
+
+```bash
+curl http://localhost:3000/student-applications/correction/form \
+  -H 'Authorization: Bearer <token-de-correcao>'
+```
+
+A resposta `200` apresenta os dados atuais do formulário em `form`, os campos que o coordenador liberou em `fields` e a validade do token em `expiresAt`. A consulta preserva o token para o reenvio. A resposta tem o cabeçalho `Cache-Control: no-store`.
+
+```json
+{
+  "fields": ["schoolName", "emergencyContact.phone"],
+  "expiresAt": "2026-12-16T12:00:00.000Z",
+  "form": {
+    "name": "Maria Silva",
+    "birthDate": "2005-01-01",
+    "educationLevel": "HIGH_SCHOOL_3",
+    "schoolName": "Escola Estadual",
+    "schoolSituation": "STUDYING",
+    "schoolType": "PUBLIC",
+    "emergencyContact": {
+      "name": "Joana Silva",
+      "relationship": "mãe",
+      "phone": "81988887777",
+      "isGuardian": true
+    }
+  }
+}
+```
+
+| Status | Motivo |
+|---|---|
+| `410` | Token ausente, inválido, expirado ou já utilizado, ou candidatura fora de `CORRECTION_REQUESTED` (`STUDENT_APPLICATION_CORRECTION_UNAVAILABLE`) |
+
+## Enviar correção de candidatura
+
+Use o mesmo token de correção no cabeçalho `Authorization`. Envie em `changes` apenas os campos que deseja corrigir e que foram liberados. Para o contato de emergência, use a chave com ponto, como `emergencyContact.phone`. Quando a correção incluir `name`, informe o nome completo. Para `birthDate`, use `YYYY-MM-DD`.
+
+```bash
+curl -X POST http://localhost:3000/student-applications/correction/submit \
+  -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer <token-de-correcao>' \
+  -d '{"changes":{"schoolName":"Escola Estadual Recife","emergencyContact.phone":"81977776666"}}'
+```
+
+Ao retornar `200`, a API salva as correções, consome o token e devolve a candidatura a `PENDING`. A resposta tem o cabeçalho `Cache-Control: no-store`.
+
+```json
+{
+  "studentId": "c1a20b66-605b-4ba8-a7b7-d876ff2f1afa",
+  "approvalStatus": "PENDING"
+}
+```
+
+| Status | Motivo |
+|---|---|
+| `400` | Alterações ausentes ou vazias, campo bloqueado ou valor inválido |
+| `410` | Token ausente, inválido, expirado ou já utilizado, ou candidatura fora de `CORRECTION_REQUESTED` (`STUDENT_APPLICATION_CORRECTION_UNAVAILABLE`) |
