@@ -204,6 +204,7 @@ model StudentApplicationCorrection {
   tokenHash     String   @unique @map("token_hash")
   createdAt     DateTime @map("created_at") @db.Timestamptz(3)
   expiresAt     DateTime @map("expires_at") @db.Timestamptz(3)
+  completedAt   DateTime? @map("completed_at") @db.Timestamptz(3)
 
   student     Student @relation(fields: [studentId], references: [userId])
   coordinator User    @relation(fields: [coordinatorId], references: [id])
