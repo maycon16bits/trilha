@@ -6,6 +6,7 @@
     "dev": "tsc && concurrently -k \"tsc --watch --preserveWatchOutput\" \"node --watch --env-file-if-exists=.env dist/index.js\"",
     "build": "tsc",
     "start": "node dist/index.js",
+    "coordinator:create": "tsc && node --env-file-if-exists=.env dist/cli/create-coordinator.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
