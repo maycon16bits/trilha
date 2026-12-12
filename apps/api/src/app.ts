@@ -7,6 +7,7 @@ import { StudentApplicationsController } from "./http/controllers/student-applic
 import { HealthController } from "./http/controllers/health.controller";
 import { InvitationsController } from "./http/controllers/invitations.controller";
 import { ErrorHandlerMiddleware } from "./http/middleware/error-handler.middleware";
+import { swaggerRouter } from "./http/swagger";
 
 import {
   ACCESS_TOKEN_VERIFIER,
@@ -45,6 +46,7 @@ export function createApp({
   const app = express();
   appContainers.set(app, container);
   app.locals[ACCESS_TOKEN_VERIFIER] = accessTokenVerifier;
+  app.use(swaggerRouter);
   useExpressServer(app, {
     controllers,
     currentUserChecker,

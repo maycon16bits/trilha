@@ -1,0 +1,930 @@
+openapi: 3.1.2
+info:
+  title: Trilha API
+  version: 1.0.0
+  description: "API da plataforma Trilha para autenticação, convites e candidaturas de alunos."
+servers:
+  - url: /
+    description: Servidor que disponibiliza a especificação
+tags:
+  - name: Sistema
+  - name: Autenticação
+  - name: Convites
+  - name: Candidaturas
+paths:
+  /health:
+    get:
+      operationId: checkHealth
+      tags: [Sistema]
+      summary: Verificar a API e o banco de dados
+      responses:
+        "200":
+          description: Banco de dados disponível.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, database]
+                properties:
+                  status:
+                    type: string
+                    const: ok
+                  database:
+                    type: string
+                    const: up
+              example:
+                status: ok
+                database: up
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          description: Banco de dados indisponível.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, database]
+                properties:
+                  status:
+                    type: string
+                    const: error
+                  database:
+                    type: string
+                    const: down
+              example:
+                status: error
+                database: down
+  /auth/login:
+    post:
+      operationId: authenticateUser
+      tags: [Autenticação]
+      summary: Entrar com e-mail e senha
+      description: O JWT expira em 15 minutos e contém o ID do usuário em sub e seu papel em role.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+            example:
+              email: coordenador@example.com
+              password: senha1234
+      responses:
+        "200":
+          description: Usuário autenticado.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accessToken]
+                properties:
+                  accessToken:
+                    type: string
+        "400":
+          description: Corpo da requisição inválido.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Credenciais inválidas ou conta inativa.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error:
+                  code: INVALID_CREDENTIALS
+                  message: Credenciais inválidas ou conta inativa.
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /invitations:
+    post:
+      operationId: createStudentInvitation
+      tags: [Convites]
+      summary: Criar convite para aluno
+      description: Exige um coordenador ativo com perfil de equipe. O token do convite expira em sete dias.
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvitationRequest"
+            example:
+              email: aluno@example.com
+              phone: "81999999999"
+      responses:
+        "201":
+          description: Convite criado.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invitationId, token, expiresAt]
+                properties:
+                  invitationId:
+                    type: string
+                    format: uuid
+                  token:
+                    type: string
+                  expiresAt:
+                    type: string
+                    format: date-time
+        "400":
+          description: Dados do convite inválidos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "409":
+          description: E-mail vinculado a uma conta ou a um convite aberto.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /invitations/accept:
+    post:
+      operationId: acceptStudentInvitation
+      tags: [Convites]
+      summary: Aceitar convite e cadastrar aluno
+      description: >-
+        Envie o token do convite no corpo. A conta é criada com o e-mail e o telefone do convite.
+        Após o cadastro, a candidatura aguarda aprovação.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcceptInvitationRequest"
+            example:
+              token: <token-do-convite>
+              name: Maria Silva
+              birthDate: "2005-01-01"
+              educationLevel: HIGH_SCHOOL_3
+              schoolName: Escola Estadual
+              schoolSituation: STUDYING
+              schoolType: PUBLIC
+              emergencyContact:
+                name: Joana Silva
+                relationship: mãe
+                phone: "81988887777"
+                isGuardian: true
+              password: senha1234
+      responses:
+        "201":
+          description: Conta criada e convite consumido.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [userId, approvalStatus]
+                properties:
+                  userId:
+                    type: string
+                    format: uuid
+                  approvalStatus:
+                    type: string
+                    const: PENDING
+              example:
+                userId: c1a20b66-605b-4ba8-a7b7-d876ff2f1afa
+                approvalStatus: PENDING
+        "400":
+          description: "Corpo inválido, token desconhecido ou convite de outro tipo."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: "Convite já usado, conflito ao consumir o convite ou e-mail já cadastrado."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "410":
+          description: Convite expirado ou revogado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  "/student-applications/{studentId}":
+    parameters:
+      - $ref: "#/components/parameters/StudentId"
+    get:
+      operationId: viewStudentApplication
+      tags: [Candidaturas]
+      summary: Consultar candidatura de aluno
+      description: Exige um coordenador ativo.
+      security:
+        - accessToken: []
+      responses:
+        "200":
+          description: Conta e dados da candidatura.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentApplication"
+        "400":
+          $ref: "#/components/responses/InvalidStudentId"
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "404":
+          $ref: "#/components/responses/ApplicationNotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  "/student-applications/{studentId}/approve":
+    parameters:
+      - $ref: "#/components/parameters/StudentId"
+    post:
+      operationId: approveStudentApplication
+      tags: [Candidaturas]
+      summary: Aprovar candidatura de aluno
+      description: >-
+        Exige um coordenador ativo e uma candidatura em PENDING. Registra o coordenador e a data da
+        decisão.
+      security:
+        - accessToken: []
+      responses:
+        "200":
+          description: Candidatura aprovada.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [studentId, approvalStatus]
+                properties:
+                  studentId:
+                    type: string
+                    format: uuid
+                  approvalStatus:
+                    type: string
+                    const: APPROVED
+              example:
+                studentId: c1a20b66-605b-4ba8-a7b7-d876ff2f1afa
+                approvalStatus: APPROVED
+        "400":
+          $ref: "#/components/responses/InvalidStudentId"
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "404":
+          $ref: "#/components/responses/ApplicationNotFound"
+        "409":
+          $ref: "#/components/responses/ApplicationNotPending"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  "/student-applications/{studentId}/reject":
+    parameters:
+      - $ref: "#/components/parameters/StudentId"
+    post:
+      operationId: rejectStudentApplication
+      tags: [Candidaturas]
+      summary: Rejeitar candidatura de aluno
+      description: >-
+        Exige um coordenador ativo e uma candidatura em PENDING. A rejeição é definitiva e registra
+        o motivo, o coordenador e a data da decisão.
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  pattern: \S
+            example:
+              reason: Os dados apresentados pertencem a outra pessoa.
+      responses:
+        "200":
+          description: Candidatura rejeitada.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [studentId, approvalStatus]
+                properties:
+                  studentId:
+                    type: string
+                    format: uuid
+                  approvalStatus:
+                    type: string
+                    const: REJECTED
+              example:
+                studentId: c1a20b66-605b-4ba8-a7b7-d876ff2f1afa
+                approvalStatus: REJECTED
+        "400":
+          description: ID fora do formato UUID ou motivo inválido.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "404":
+          $ref: "#/components/responses/ApplicationNotFound"
+        "409":
+          $ref: "#/components/responses/ApplicationNotPending"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  "/student-applications/{studentId}/request-correction":
+    parameters:
+      - $ref: "#/components/parameters/StudentId"
+    post:
+      operationId: requestStudentApplicationCorrection
+      tags: [Candidaturas]
+      summary: Solicitar correção de candidatura
+      description: >-
+        Exige um coordenador ativo e uma candidatura em PENDING. Selecione individualmente os campos
+        liberados para correção. O token expira em sete dias.
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fields]
+              properties:
+                fields:
+                  $ref: "#/components/schemas/CorrectionFields"
+            example:
+              fields:
+                - schoolName
+                - emergencyContact.phone
+      responses:
+        "201":
+          description: Correção solicitada.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [correctionRequestId, studentId, approvalStatus, token, expiresAt]
+                properties:
+                  correctionRequestId:
+                    type: string
+                    format: uuid
+                  studentId:
+                    type: string
+                    format: uuid
+                  approvalStatus:
+                    type: string
+                    const: CORRECTION_REQUESTED
+                  token:
+                    type: string
+                  expiresAt:
+                    type: string
+                    format: date-time
+              example:
+                correctionRequestId: 47eec0c3-d83c-46b5-a893-98be89fb85a1
+                studentId: c1a20b66-605b-4ba8-a7b7-d876ff2f1afa
+                approvalStatus: CORRECTION_REQUESTED
+                token: <token-de-correcao>
+                expiresAt: "2026-12-16T12:00:00.000Z"
+        "400":
+          description: "ID fora do formato UUID ou lista de campos ausente, vazia ou inválida."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "404":
+          $ref: "#/components/responses/ApplicationNotFound"
+        "409":
+          $ref: "#/components/responses/ApplicationNotPending"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /student-applications/correction/form:
+    get:
+      operationId: viewStudentApplicationCorrection
+      tags: [Candidaturas]
+      summary: Consultar formulário de correção
+      description: O token de correção autoriza a consulta. Ele poderá ser reutilizado no envio das alterações.
+      security:
+        - correctionToken: []
+      responses:
+        "200":
+          description: "Formulário atual, campos liberados e validade do token."
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [fields, expiresAt, form]
+                properties:
+                  fields:
+                    $ref: "#/components/schemas/CorrectionFields"
+                  expiresAt:
+                    type: string
+                    format: date-time
+                  form:
+                    $ref: "#/components/schemas/CorrectionForm"
+              example:
+                fields:
+                  - schoolName
+                  - emergencyContact.phone
+                expiresAt: "2026-12-16T12:00:00.000Z"
+                form:
+                  name: Maria Silva
+                  birthDate: "2005-01-01"
+                  educationLevel: HIGH_SCHOOL_3
+                  schoolName: Escola Estadual
+                  schoolSituation: STUDYING
+                  schoolType: PUBLIC
+                  emergencyContact:
+                    name: Joana Silva
+                    relationship: mãe
+                    phone: "81988887777"
+                    isGuardian: true
+        "410":
+          $ref: "#/components/responses/CorrectionUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /student-applications/correction/submit:
+    post:
+      operationId: submitStudentApplicationCorrection
+      tags: [Candidaturas]
+      summary: Enviar correção de candidatura
+      description: >-
+        Inclua em changes os campos liberados que deseja corrigir. Use chaves com ponto para campos
+        do contato de emergência. O envio consome o token e devolve a candidatura a PENDING.
+      security:
+        - correctionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [changes]
+              properties:
+                changes:
+                  $ref: "#/components/schemas/CorrectionChanges"
+            example:
+              changes:
+                schoolName: Escola Estadual Recife
+                emergencyContact.phone: "81977776666"
+      responses:
+        "200":
+          description: Correções salvas.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [studentId, approvalStatus]
+                properties:
+                  studentId:
+                    type: string
+                    format: uuid
+                  approvalStatus:
+                    type: string
+                    const: PENDING
+              example:
+                studentId: c1a20b66-605b-4ba8-a7b7-d876ff2f1afa
+                approvalStatus: PENDING
+        "400":
+          description: "Alterações ausentes ou vazias, campo bloqueado ou valor inválido."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "410":
+          $ref: "#/components/responses/CorrectionUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT retornado pelo login em accessToken.
+    correctionToken:
+      type: http
+      scheme: bearer
+      description: Token retornado ao solicitar uma correção de candidatura.
+  parameters:
+    StudentId:
+      name: studentId
+      in: path
+      required: true
+      description: UUID retornado em userId no aceite do convite.
+      schema:
+        type: string
+        format: uuid
+      example: c1a20b66-605b-4ba8-a7b7-d876ff2f1afa
+  headers:
+    NoStore:
+      description: Impede o armazenamento da resposta em cache.
+      schema:
+        type: string
+        const: no-store
+  responses:
+    CoordinatorUnauthorized:
+      description: "JWT ausente, inválido ou expirado, ou conta sem os requisitos de acesso."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    CoordinatorForbidden:
+      description: O papel no JWT não permite executar a operação.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    InvalidStudentId:
+      description: O ID do aluno não é um UUID válido.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+          example:
+            error:
+              code: BAD_REQUEST
+              message: O ID do aluno não é um UUID válido.
+    ApplicationNotFound:
+      description: Candidatura do aluno não encontrada.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+          example:
+            error:
+              code: STUDENT_APPLICATION_NOT_FOUND
+              message: Candidatura do aluno não encontrada.
+    ApplicationNotPending:
+      description: A candidatura está fora de PENDING.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+          example:
+            error:
+              code: INVALID_STATUS_TRANSITION
+              message: A candidatura está fora de PENDING.
+    CorrectionUnavailable:
+      description: >-
+        Token ausente, inválido, expirado ou já utilizado, ou candidatura fora de
+        CORRECTION_REQUESTED.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+          example:
+            error:
+              code: STUDENT_APPLICATION_CORRECTION_UNAVAILABLE
+              message: >-
+                Token ausente, inválido, expirado ou já utilizado, ou candidatura fora de
+                CORRECTION_REQUESTED.
+    InternalError:
+      description: Erro interno do servidor.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+          example:
+            error:
+              code: INTERNAL_ERROR
+              message: Erro interno do servidor.
+  schemas:
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              description: >-
+                Detalhes opcionais. Em erros de validação de DTO, contém uma lista de campos e
+                mensagens.
+    EducationLevel:
+      type: string
+      enum:
+        - HIGH_SCHOOL_1
+        - HIGH_SCHOOL_2
+        - HIGH_SCHOOL_3
+        - HIGH_SCHOOL_COMPLETED
+        - HIGHER_ED_INCOMPLETE
+        - HIGHER_ED_COMPLETED
+        - OTHER
+    SchoolSituation:
+      type: string
+      enum:
+        - STUDYING
+        - FINISHED
+    SchoolType:
+      type:
+        - string
+        - "null"
+      enum:
+        - PUBLIC
+        - PRIVATE
+        - null
+    EmergencyContact:
+      type: object
+      required: [name, relationship, phone, isGuardian]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        relationship:
+          type: string
+          minLength: 1
+        phone:
+          type: string
+          minLength: 1
+          description: Telefone brasileiro com DDD. Pode incluir o código 55 e formatação.
+        isGuardian:
+          type: boolean
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 1
+          format: password
+    CreateInvitationRequest:
+      type: object
+      required: [email, phone]
+      properties:
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          minLength: 1
+          description: Telefone brasileiro com DDD. Pode incluir o código 55 e formatação.
+    AcceptInvitationRequest:
+      type: object
+      required:
+        - token
+        - name
+        - password
+        - birthDate
+        - educationLevel
+        - schoolName
+        - schoolSituation
+        - emergencyContact
+      properties:
+        token:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+          pattern: '^(?=.*[A-Za-z])(?=.*\d)\S{8,72}$'
+          description: "Deve conter pelo menos uma letra e um número, sem espaços."
+        birthDate:
+          type: string
+          format: date
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+        educationLevel:
+          $ref: "#/components/schemas/EducationLevel"
+        schoolName:
+          type: string
+          minLength: 1
+        schoolSituation:
+          $ref: "#/components/schemas/SchoolSituation"
+        schoolType:
+          $ref: "#/components/schemas/SchoolType"
+        emergencyContact:
+          $ref: "#/components/schemas/EmergencyContact"
+    StudentApplication:
+      type: object
+      required: [user, student]
+      properties:
+        user:
+          type: object
+          required:
+            - id
+            - name
+            - email
+            - role
+            - status
+            - phone
+            - createdAt
+            - updatedAt
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            email:
+              type: string
+              format: email
+            role:
+              type: string
+              const: STUDENT
+            status:
+              type: string
+              enum:
+                - ACTIVE
+                - INACTIVE
+            phone:
+              type: string
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+        student:
+          type: object
+          required:
+            - id
+            - birthDate
+            - educationLevel
+            - schoolName
+            - schoolSituation
+            - schoolType
+            - emergencyContact
+            - approvalStatus
+            - decidedAt
+            - rejectionReason
+            - createdAt
+            - updatedAt
+          properties:
+            id:
+              type: string
+              format: uuid
+            birthDate:
+              type: string
+              format: date-time
+            educationLevel:
+              $ref: "#/components/schemas/EducationLevel"
+            schoolName:
+              type: string
+              minLength: 1
+            schoolSituation:
+              $ref: "#/components/schemas/SchoolSituation"
+            schoolType:
+              $ref: "#/components/schemas/SchoolType"
+            emergencyContact:
+              $ref: "#/components/schemas/EmergencyContact"
+            approvalStatus:
+              type: string
+              enum:
+                - PENDING
+                - CORRECTION_REQUESTED
+                - APPROVED
+                - REJECTED
+            decidedBy:
+              type: string
+              format: uuid
+            decidedAt:
+              type:
+                - string
+                - "null"
+              format: date-time
+            rejectionReason:
+              type:
+                - string
+                - "null"
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+    CorrectionFields:
+      type: array
+      minItems: 1
+      items:
+        type: string
+        enum:
+          - name
+          - birthDate
+          - educationLevel
+          - schoolName
+          - schoolSituation
+          - schoolType
+          - emergencyContact.name
+          - emergencyContact.relationship
+          - emergencyContact.phone
+          - emergencyContact.isGuardian
+    CorrectionForm:
+      type: object
+      required:
+        - name
+        - birthDate
+        - educationLevel
+        - schoolName
+        - schoolSituation
+        - schoolType
+        - emergencyContact
+      properties:
+        name:
+          type: string
+        birthDate:
+          type: string
+          format: date
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+        educationLevel:
+          $ref: "#/components/schemas/EducationLevel"
+        schoolName:
+          type: string
+          minLength: 1
+        schoolSituation:
+          $ref: "#/components/schemas/SchoolSituation"
+        schoolType:
+          $ref: "#/components/schemas/SchoolType"
+        emergencyContact:
+          $ref: "#/components/schemas/EmergencyContact"
+    CorrectionChanges:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          description: Nome completo do aluno.
+        birthDate:
+          type: string
+          format: date
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+        educationLevel:
+          $ref: "#/components/schemas/EducationLevel"
+        schoolName:
+          type: string
+          minLength: 1
+        schoolSituation:
+          $ref: "#/components/schemas/SchoolSituation"
+        schoolType:
+          $ref: "#/components/schemas/SchoolType"
+        emergencyContact.name:
+          type: string
+          minLength: 1
+        emergencyContact.relationship:
+          type: string
+          minLength: 1
+        emergencyContact.phone:
+          type: string
+          minLength: 1
+          description: Telefone brasileiro com DDD. Pode incluir o código 55 e formatação.
+        emergencyContact.isGuardian:
+          type: boolean
+      minProperties: 1
+      additionalProperties: false

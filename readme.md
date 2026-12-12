@@ -16,12 +16,18 @@ Não existe cadastro público: toda conta nasce de um **convite exclusivo** cria
 - [Arquitetura](#arquitetura)
 - [Pré-requisitos](#pré-requisitos)
 - [Como rodar](#como-rodar)
-- [Rotas da API](docs/routes.md)
+- [Rotas da API](#rotas-da-api)
 - [Comandos](#comandos)
 - [Banco de dados (Prisma)](#banco-de-dados-prisma)
 - [Testes](#testes)
 - [Documentação do projeto](#documentação-do-projeto)
 - [Roadmap](#roadmap)
+
+## Rotas da API
+
+Com a API em execução, abra o [Swagger UI](http://localhost:3000/docs) para consultar as rotas e enviar requisições. Em **Authorize**, informe o JWT de login ou o token de correção no campo correspondente. O Swagger UI adiciona o prefixo `Bearer` ao enviar a requisição.
+
+O contrato HTTP está em [docs/openapi.yaml](docs/openapi.yaml) e é servido pela API em `/openapi.yaml`. O navegador carrega o JavaScript e o CSS do Swagger UI pelo jsDelivr.
 
 ## Stack
 
