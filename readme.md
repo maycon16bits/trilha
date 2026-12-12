@@ -129,6 +129,7 @@ Executar a partir da raiz do repositório.
 | Servidor em desenvolvimento | `npm run dev:api` |
 | Build | `npm run build -w apps/api` |
 | Iniciar o build | `npm run start -w apps/api` |
+| Cadastrar um coordenador | `npm run coordinator:create -w apps/api` |
 | Lint | `npm run lint` |
 | Corrigir lint | `npm run lint:fix -w apps/api` |
 | Typecheck | `npm run typecheck` |
@@ -143,6 +144,28 @@ Para rodar os testes de integração, use um banco PostgreSQL separado e defina
 (cd apps/api && DATABASE_URL="${TEST_DATABASE_URL:?Defina a URL do banco de testes}" npx prisma migrate deploy --config prisma7.config.ts) &&
   npm run test:integration -w apps/api
 ```
+
+### Cadastrar um coordenador
+
+Com o PostgreSQL em execução e as migrations aplicadas, rode na raiz do projeto:
+
+```bash
+nvm use
+npm run coordinator:create -w apps/api
+```
+
+O comando usa a `DATABASE_URL` do ambiente ou de `apps/api/.env`. Confira o banco de destino
+exibido no terminal antes de confirmar. Informe nome, e-mail, telefone com DDD e senha. A
+digitação da senha fica oculta. Após a confirmação, a conta ativa e o perfil de equipe
+são criados na mesma transação.
+
+Em produção:
+
+- Execute o comando por um ambiente de administração autorizado, com acesso à rede privada do PostgreSQL.
+  Restrinja o acesso à porta do banco à API e aos ambientes de administração autorizados.
+- Guarde a `DATABASE_URL` em um gerenciador de segredos e injete-a como variável de ambiente.
+  Mantenha a URL completa e as credenciais fora do repositório, da documentação pública e dos logs.
+- Use uma conta do PostgreSQL com as permissões necessárias ao cadastro, sem privilégios de superusuário.
 
 ## Banco de dados (Prisma)
 
