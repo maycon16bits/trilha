@@ -1,14 +1,7 @@
-import {
-  RejectStudentApplicationUseCase,
-  RequestStudentApplicationCorrectionUseCase,
-  ViewStudentApplicationCorrectionUseCase,
-  SubmitStudentApplicationCorrectionUseCase,
-  ViewStudentApplicationUseCase,
-} from "../../application/identity/Student";
-import { StudentApplicationsController } from "./student-applications.controller";
+import { ViewStudentApplicationUseCase } from "../../application/identity/Student";
 import { randomBytes, randomUUID } from "node:crypto";
 import request from "supertest";
-import { createApp } from "../../app";
+import { createStudentApplicationsTestApp } from "../../test/create-student-applications-test-app";
 import { Student } from "../../domain/identity/entities/student.entity";
 import { User } from "../../domain/identity/entities/user.entity";
 import { EducationLevel, SchoolSituation, SchoolType, UserRole } from "../../domain/identity/enums";
@@ -54,7 +47,7 @@ describe("GET /student-applications/:studentId", () => {
   );
 
   const route = `/student-applications/${applicant.id}`;
-  let app: ReturnType<typeof createApp>;
+  let app: ReturnType<typeof createStudentApplicationsTestApp>;
   let users: InMemoryUserRepository;
 
   function bearer(user: User) {
@@ -65,10 +58,8 @@ describe("GET /student-applications/:studentId", () => {
     users = new InMemoryUserRepository();
     await users.add(coordinator);
     await users.add(applicant);
-    app = createApp({
-      prisma: { $queryRaw: jest.fn() },
+    app = createStudentApplicationsTestApp({
       accessTokenVerifier: tokens,
-      controllers: [StudentApplicationsController],
       services: [
         {
           id: ViewStudentApplicationUseCase,
@@ -78,10 +69,6 @@ describe("GET /student-applications/:studentId", () => {
             },
           }),
         },
-        { id: RejectStudentApplicationUseCase, value: null },
-        { id: RequestStudentApplicationCorrectionUseCase, value: null },
-        { id: ViewStudentApplicationCorrectionUseCase, value: null },
-        { id: SubmitStudentApplicationCorrectionUseCase, value: null },
       ],
     });
   });

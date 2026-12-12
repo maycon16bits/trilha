@@ -11,6 +11,7 @@ import {
 } from "routing-controllers";
 import { Service } from "typedi";
 import {
+  ApproveStudentApplicationUseCase,
   RejectStudentApplicationUseCase,
   RequestStudentApplicationCorrectionUseCase,
   ViewStudentApplicationUseCase,
@@ -30,6 +31,7 @@ function correctionToken(authorization?: string): string {
 export class StudentApplicationsController {
   constructor(
     private readonly viewApplication: ViewStudentApplicationUseCase,
+    private readonly approveApplication: ApproveStudentApplicationUseCase,
     private readonly rejectApplication: RejectStudentApplicationUseCase,
     private readonly requestCorrection: RequestStudentApplicationCorrectionUseCase,
     private readonly viewCorrection: ViewStudentApplicationCorrectionUseCase,
@@ -41,6 +43,13 @@ export class StudentApplicationsController {
   @Header("Cache-Control", "no-store")
   view(@CurrentUser({ required: true }) user: AuthenticatedUser, @Param("studentId") studentId: string) {
     return this.viewApplication.execute({ coordinatorId: user.id, studentId });
+  }
+
+  @Post("/:studentId/approve")
+  @Authenticated(UserRole.COORDINATOR)
+  @Header("Cache-Control", "no-store")
+  approve(@CurrentUser({ required: true }) user: AuthenticatedUser, @Param("studentId") studentId: string) {
+    return this.approveApplication.execute({ coordinatorId: user.id, studentId });
   }
 
   @Post("/:studentId/reject")
