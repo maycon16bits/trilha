@@ -121,11 +121,29 @@ describe("SubmitStudentApplicationCorrectionUseCase", () => {
     { schoolSituation: "UNKNOWN" },
     { schoolType: "UNKNOWN" },
     { "emergencyContact.isGuardian": "false" },
-    {},
   ])("rejects invalid corrections %j and keeps the token available", async (changes) => {
-    const { submit, corrections, tokenHash, token } = await setup(STUDENT_APPLICATION_CORRECTION_FIELDS);
+    const [field] = Object.keys(changes) as (typeof STUDENT_APPLICATION_CORRECTION_FIELDS)[number][];
+    const { submit, corrections, tokenHash, token } = await setup([field!]);
     await expect(submit.execute({ token, changes })).rejects.toThrow();
     await expect(corrections.findByTokenHash(tokenHash)).resolves.toMatchObject({ completedAt: null });
+  });
+
+  it("reports missing fields and accepts a complete retry with the same token", async () => {
+    const { submit, corrections, tokenHash, token, student, students } = await setup();
+    await expect(submit.execute({ token, changes: {} })).rejects.toMatchObject({
+      code: "INVALID_STUDENT",
+      details: { missingFields: ["name", "emergencyContact.phone"] },
+    });
+    await expect(submit.execute({ token, changes: { name: "Maria Silva" } })).rejects.toMatchObject({
+      code: "INVALID_STUDENT",
+      details: { missingFields: ["emergencyContact.phone"] },
+    });
+    await expect(corrections.findByTokenHash(tokenHash)).resolves.toMatchObject({ completedAt: null });
+    expect((await students.findById(student.id))?.approvalStatus).toBe(ApprovalStatus.CORRECTION_REQUESTED);
+    await expect(
+      submit.execute({ token, changes: { name: "Maria Silva", "emergencyContact.phone": "81977776666" } }),
+    ).resolves.toMatchObject({ approvalStatus: ApprovalStatus.PENDING });
+    await expect(corrections.findByTokenHash(tokenHash)).resolves.toMatchObject({ completedAt: expect.any(Date) });
   });
 
   it("accepts supported enum values, an absent school type and an explicit false guardian flag", async () => {
@@ -133,6 +151,7 @@ describe("SubmitStudentApplicationCorrectionUseCase", () => {
     await submit.execute({
       token,
       changes: {
+        name: "Maria Silva",
         birthDate: "2008-02-29",
         educationLevel: EducationLevel.HIGH_SCHOOL_COMPLETED,
         schoolSituation: SchoolSituation.FINISHED,
@@ -140,6 +159,7 @@ describe("SubmitStudentApplicationCorrectionUseCase", () => {
         schoolName: " Outra Escola ",
         "emergencyContact.name": "Paula Silva",
         "emergencyContact.relationship": "tia",
+        "emergencyContact.phone": "81988887777",
         "emergencyContact.isGuardian": false,
       },
     });

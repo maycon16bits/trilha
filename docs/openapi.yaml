@@ -491,8 +491,9 @@ paths:
       tags: [Candidaturas]
       summary: Enviar correção de candidatura
       description: >-
-        Inclua em changes os campos liberados que deseja corrigir. Use chaves com ponto para campos
-        do contato de emergência. O envio consome o token e devolve a candidatura a PENDING.
+        Inclua em changes todos e somente os campos solicitados em fields. Para confirmar um valor,
+        reenvie o valor atual. Use chaves com ponto para campos do contato de emergência.
+        O envio aceito consome o token e devolve a candidatura a PENDING.
       security:
         - correctionToken: []
       requestBody:
@@ -531,11 +532,20 @@ paths:
                 studentId: c1a20b66-605b-4ba8-a7b7-d876ff2f1afa
                 approvalStatus: PENDING
         "400":
-          description: "Alterações ausentes ou vazias, campo bloqueado ou valor inválido."
+          description: >-
+            Corpo ausente ou inválido, campo solicitado ausente, campo bloqueado ou valor inválido.
+            Se faltarem campos em changes, error.details.missingFields lista as chaves ausentes.
+            O token continua utilizável enquanto estiver válido.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+              example:
+                error:
+                  code: INVALID_STUDENT
+                  message: Envie todos os campos solicitados para correção
+                  details:
+                    missingFields: [emergencyContact.phone]
         "410":
           $ref: "#/components/responses/CorrectionUnavailable"
         "500":

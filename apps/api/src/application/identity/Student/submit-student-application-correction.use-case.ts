@@ -66,8 +66,8 @@ export class SubmitStudentApplicationCorrectionUseCase {
   }
 
   private parseAllowedChanges(changes: unknown, allowedFields: readonly StudentApplicationCorrectionField[]) {
-    if (!changes || typeof changes !== "object" || Array.isArray(changes) || Object.keys(changes).length === 0) {
-      throw new InvalidStudentError("Envie pelo menos um campo para correção");
+    if (!changes || typeof changes !== "object" || Array.isArray(changes)) {
+      throw new InvalidStudentError("Envie os campos solicitados em changes");
     }
 
     const allowed = new Set<string>(allowedFields);
@@ -78,6 +78,13 @@ export class SubmitStudentApplicationCorrectionUseCase {
       if (!allowed.has(field) || !changedFields.has(field as StudentApplicationCorrectionField)) {
         throw new InvalidStudentError(`O campo ${field} não foi liberado para correção`);
       }
+    }
+
+    const missingFields = allowedFields.filter((field) => !changedFields.has(field));
+    if (missingFields.length > 0) {
+      throw new InvalidStudentError("Envie todos os campos solicitados para correção", "INVALID_STUDENT", {
+        missingFields,
+      });
     }
 
     return { changedFields, values: new Map<string, unknown>(Object.entries(changes)) };
