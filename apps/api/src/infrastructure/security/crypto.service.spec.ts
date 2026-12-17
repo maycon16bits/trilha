@@ -10,7 +10,7 @@ describe("CryptoService", () => {
     it("returns the self-contained format with params, salt and hash", async () => {
       const stored = await service.hashPassword(password);
 
-      expect(stored).toMatch(/^scrypt\$N=16384,r=8,p=1\$[0-9a-f]{32}\$[0-9a-f]{128}$/);
+      expect(stored).toMatch(/^scrypt\$N=16384,r=8,p=5\$[0-9a-f]{32}\$[0-9a-f]{128}$/);
     });
 
     it("fits the password_hash column (255 chars)", async () => {

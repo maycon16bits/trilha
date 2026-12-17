@@ -1,16 +1,16 @@
 import { ConflictError } from "../../domain/errors/conflict.error";
 import { User } from "../../domain/identity/entities/user.entity";
 import type { StudentAccountSummary, UserRepository } from "../../domain/identity/repositories/user.repository";
-import { UserRole } from "../../domain/identity/enums";
+import { UserRole, UserStatus } from "../../domain/identity/enums";
 import type { Email } from "../../domain/identity/value-objects";
 import type { UniqueEntityId } from "../../domain/shared/unique-entity-id";
 
-function copy(user: User): User {
+function copy(user: User, passwordHash = user.passwordHash): User {
   return User.restore(
     {
       name: user.name,
       email: user.email,
-      passwordHash: user.passwordHash,
+      passwordHash,
       role: user.role,
       status: user.status,
       phone: user.phone,
@@ -51,6 +51,13 @@ export class InMemoryUserRepository implements UserRepository {
       throw new ConflictError("User already exists", "USER_ALREADY_EXISTS");
     }
     this.users.set(id, copy(user));
+  }
+
+  async replacePasswordHash(id: UniqueEntityId, previous: string, replacement: string): Promise<boolean> {
+    const user = this.users.get(id.toString());
+    if (user?.status !== UserStatus.ACTIVE || user.passwordHash !== previous) return false;
+    this.users.set(id.toString(), copy(user, replacement));
+    return true;
   }
 
   async save(user: User): Promise<void> {

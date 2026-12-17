@@ -1,13 +1,13 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from "node:crypto";
 import { Service } from "typedi";
 
-const SCRYPT = { N: 16384, r: 8, p: 1 } as const;
+const SCRYPT = { N: 16384, r: 8, p: 5 } as const;
 const SALT_BYTES = 16;
 const KEY_BYTES = 64;
 
 const MAX_N = 2 ** 17;
 const MAX_R = 16;
-const MAX_P = 4;
+const MAX_P = 5;
 const MIN_KEY_BYTES = 16;
 const MAX_KEY_BYTES = 128;
 
@@ -26,15 +26,28 @@ export class CryptoService {
     return `scrypt$N=${SCRYPT.N},r=${SCRYPT.r},p=${SCRYPT.p}` + `$${salt.toString("hex")}$${key.toString("hex")}`;
   }
 
-  async verifyPassword(password: string, stored: string): Promise<boolean> {
-    const parsed = this.parseStored(stored);
+  needsRehash(stored: string): boolean {
+    const params = this.parseStored(stored)?.params;
+    return !!params && params.N === SCRYPT.N && params.r === SCRYPT.r && params.p < SCRYPT.p;
+  }
+
+  async verifyPassword(password: string, stored: string | undefined): Promise<boolean> {
+    // Unknown accounts still perform the full password derivation.
+    const parsed =
+      stored === undefined
+        ? { params: SCRYPT, salt: Buffer.alloc(SALT_BYTES), hash: Buffer.alloc(KEY_BYTES) }
+        : this.parseStored(stored);
     if (!parsed) {
       return false;
     }
 
     try {
       const key = await this.deriveKey(password, parsed.salt, parsed.params, parsed.hash.length);
-      return timingSafeEqual(key, parsed.hash);
+      if (stored && this.needsRehash(stored)) {
+        // Match the new work factor while legacy hashes are upgraded on successful login.
+        await this.deriveKey(password, parsed.salt, { ...SCRYPT, p: SCRYPT.p - parsed.params.p }, KEY_BYTES);
+      }
+      return stored !== undefined && timingSafeEqual(key, parsed.hash);
     } catch {
       return false;
     }

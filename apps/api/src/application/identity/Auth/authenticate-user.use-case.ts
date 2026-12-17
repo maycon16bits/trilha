@@ -11,7 +11,9 @@ interface AuthenticateUserInput {
 }
 
 interface PasswordVerifier {
-  verifyPassword(password: string, passwordHash: string): Promise<boolean>;
+  verifyPassword(password: string, passwordHash: string | undefined): Promise<boolean>;
+  needsRehash(passwordHash: string): boolean;
+  hashPassword(password: string): Promise<string>;
 }
 
 interface AccessTokenSigner {
@@ -28,16 +30,18 @@ export class AuthenticateUserUseCase {
 
   async execute(input: AuthenticateUserInput): Promise<{ accessToken: string }> {
     const user = await this.users.findByEmail(Email.create(input.email));
-    if (!user) {
+    const verifiedPassword = await this.passwords.verifyPassword(input.password, user?.passwordHash);
+
+    if (!user || !verifiedPassword || user.status !== UserStatus.ACTIVE) {
       throw new UnauthorizedError("Credenciais inválidas", "INVALID_CREDENTIALS");
     }
 
-    const verifiedPassword = await this.passwords.verifyPassword(input.password, user.passwordHash);
-
-    if (!verifiedPassword || user.status !== UserStatus.ACTIVE) {
-      throw new UnauthorizedError("Credenciais inválidas", "INVALID_CREDENTIALS");
+    if (this.passwords.needsRehash(user.passwordHash)) {
+      const hash = await this.passwords.hashPassword(input.password);
+      if (!(await this.users.replacePasswordHash(user.id, user.passwordHash, hash))) {
+        throw new UnauthorizedError("Credenciais inválidas", "INVALID_CREDENTIALS");
+      }
     }
-
     return { accessToken: this.tokens.sign({ sub: user.id.toString(), role: user.role }) };
   }
 }

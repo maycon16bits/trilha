@@ -22,6 +22,17 @@ describe("InMemoryUserRepository", () => {
     repository = new InMemoryUserRepository();
   });
 
+  it("only replaces the expected password hash on an active account", async () => {
+    const user = makeUser();
+    await repository.add(user);
+    await expect(repository.replacePasswordHash(user.id, user.passwordHash, "new")).resolves.toBe(true);
+    await expect(repository.replacePasswordHash(user.id, user.passwordHash, "stale")).resolves.toBe(false);
+    user.deactivate(new Date());
+    await repository.save(user);
+    await expect(repository.replacePasswordHash(user.id, "new", "other")).resolves.toBe(false);
+    expect((await repository.findById(user.id))?.passwordHash).toBe("new");
+  });
+
   describe("saveCorrectedName", () => {
     it("persists the corrected name without changing other account data", async () => {
       const user = makeUser();

@@ -55,6 +55,14 @@ export class PrismaUserRepository implements UserRepository {
     }
   }
 
+  async replacePasswordHash(id: UniqueEntityId, previous: string, replacement: string): Promise<boolean> {
+    const result = await this.prisma.user.updateMany({
+      where: { id: id.toString(), passwordHash: previous, status: "ACTIVE" },
+      data: { passwordHash: replacement },
+    });
+    return result.count === 1;
+  }
+
   async save(user: User): Promise<void> {
     const { count } = await this.prisma.user.updateMany({
       where: { id: user.id.toString() },

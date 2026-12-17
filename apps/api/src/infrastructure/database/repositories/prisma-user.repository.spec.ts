@@ -43,6 +43,16 @@ describe("PrismaUserRepository", () => {
     );
   });
 
+  it("only replaces the matching password hash of an active account", async () => {
+    prisma.user.updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
+    await expect(repository.replacePasswordHash(user.id, "old", "new")).resolves.toBe(true);
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: user.id.toString(), passwordHash: "old", status: "ACTIVE" },
+      data: { passwordHash: "new" },
+    });
+    await expect(repository.replacePasswordHash(user.id, "old", "other")).resolves.toBe(false);
+  });
+
   describe("findById", () => {
     it("finds and restores the user by ID", async () => {
       prisma.user.findUnique.mockResolvedValue(row);

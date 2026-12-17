@@ -14,5 +14,6 @@ export interface UserRepository {
   findByEmail(email: Email): Promise<User | null>;
   existsByEmail(email: Email): Promise<boolean>;
   add(user: User): Promise<void>;
+  replacePasswordHash(id: UniqueEntityId, previous: string, replacement: string): Promise<boolean>;
   save(user: User): Promise<void>;
 }
