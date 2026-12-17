@@ -80,7 +80,10 @@ export class ErrorHandlerMiddleware implements ExpressErrorMiddlewareInterface {
     if (res.headersSent) return next(error);
 
     const { status, body } = toResponse(error);
-    if (status >= 500) console.error(error);
+    if (status >= 500) {
+      // Never log request data, URLs, exception messages or ORM parameters.
+      console.error(JSON.stringify({ event: "internal_error", status, requestId: res.get("X-Request-Id") }));
+    }
 
     res.status(status).json(body);
   }

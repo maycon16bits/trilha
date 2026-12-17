@@ -87,12 +87,17 @@ describe("tratamento global de erros", () => {
   });
 
   it("erro inesperado vira 500 sem vazar detalhes", async () => {
-    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const log = jest.spyOn(console, "error").mockImplementation(() => undefined);
 
     const res = await request(app).get("/test/boom");
 
     expect(res.status).toBe(500);
     expect(JSON.stringify(res.body)).not.toContain("segredo");
+    expect(res.headers["x-request-id"]).toBeTruthy();
+    expect(log).toHaveBeenCalledWith(
+      JSON.stringify({ event: "internal_error", status: 500, requestId: res.headers["x-request-id"] }),
+    );
+    log.mockRestore();
   });
 
   it("JSON malformado vira 400", async () => {
