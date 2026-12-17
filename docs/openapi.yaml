@@ -225,6 +225,64 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "500":
           $ref: "#/components/responses/InternalError"
+  /student-applications:
+    get:
+      operationId: listStudentApplications
+      tags: [Candidaturas]
+      summary: Listar convites e candidaturas de alunos
+      description: >-
+        Exige um coordenador ativo. O convite usado é apresentado na mesma linha da candidatura.
+        A busca e o filtro por status são aplicados antes da paginação. Com o filtro PENDING, a fila
+        usa a data de envio ou reenvio da candidatura, da mais antiga à mais recente.
+      security:
+        - accessToken: []
+      parameters:
+        - name: status
+          in: query
+          description: Restringe a listagem ao status exibido no painel.
+          schema:
+            $ref: "#/components/schemas/StudentApplicationListStatus"
+        - name: search
+          in: query
+          description: Busca por trecho do nome ou e-mail, sem distinguir maiúsculas de minúsculas.
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: Página de convites e candidaturas.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentApplicationList"
+        "400":
+          description: Status ou parâmetro de consulta inválido.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
   "/student-applications/{studentId}":
     parameters:
       - $ref: "#/components/parameters/StudentId"
@@ -762,6 +820,83 @@ components:
           $ref: "#/components/schemas/SchoolType"
         emergencyContact:
           $ref: "#/components/schemas/EmergencyContact"
+    StudentApplicationListStatus:
+      type: string
+      enum:
+        - AWAITING_SUBMISSION
+        - INVITATION_EXPIRED
+        - INVITATION_REVOKED
+        - PENDING
+        - CORRECTION_REQUESTED
+        - CORRECTION_EXPIRED
+        - APPROVED
+        - REJECTED
+    StudentApplicationList:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StudentApplicationListItem"
+        pagination:
+          type: object
+          required: [page, limit, total, totalPages]
+          properties:
+            page:
+              type: integer
+              minimum: 1
+            limit:
+              type: integer
+              minimum: 1
+              maximum: 100
+            total:
+              type: integer
+              minimum: 0
+              description: Total de registros após a aplicação dos filtros.
+            totalPages:
+              type: integer
+              minimum: 0
+    StudentApplicationListItem:
+      type: object
+      required: [invitationId, studentId, name, email, status, invitedAt, invitationExpiresAt, submittedAt, correction]
+      properties:
+        invitationId:
+          type: [string, "null"]
+          format: uuid
+        studentId:
+          type: [string, "null"]
+          format: uuid
+        name:
+          type: [string, "null"]
+        email:
+          type: string
+          format: email
+        status:
+          $ref: "#/components/schemas/StudentApplicationListStatus"
+        invitedAt:
+          type: [string, "null"]
+          format: date-time
+        invitationExpiresAt:
+          type: [string, "null"]
+          format: date-time
+        submittedAt:
+          type: [string, "null"]
+          format: date-time
+        correction:
+          type: [object, "null"]
+          description: Dados do pedido de correção mais recente, quando houver.
+          required: [requestedAt, expiresAt, completedAt]
+          properties:
+            requestedAt:
+              type: string
+              format: date-time
+            expiresAt:
+              type: string
+              format: date-time
+            completedAt:
+              type: [string, "null"]
+              format: date-time
     StudentApplication:
       type: object
       required: [user, student]
