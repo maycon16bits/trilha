@@ -1,4 +1,6 @@
 import express from "express";
+import { randomUUID } from "node:crypto";
+import { registerRateLimits } from "./http/middleware/rate-limit.middleware";
 import { useContainer, useExpressServer, type RoutingControllersOptions } from "routing-controllers";
 import { Container, ContainerInstance, type ServiceOptions } from "typedi";
 import { PRISMA, type QueryClient } from "./infrastructure/database/tokens";
@@ -46,6 +48,11 @@ export function createApp({
   const app = express();
   appContainers.set(app, container);
   app.locals[ACCESS_TOKEN_VERIFIER] = accessTokenVerifier;
+  app.use((_req, res, next) => {
+    res.set("X-Request-Id", randomUUID());
+    next();
+  });
+  registerRateLimits(app);
   app.use(swaggerRouter);
   useExpressServer(app, {
     controllers,
