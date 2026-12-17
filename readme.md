@@ -88,8 +88,13 @@ nvm use
 npm ci
 
 # 3. Variáveis de ambiente
-cp apps/api/.env.example apps/api/.env
-# Ajuste DATABASE_URL e gere o valor de JWT_SECRET com openssl rand -hex 32
+# Para uma instalação nova, mantenha ambos os arquivos fora do Git.
+umask 077
+test -e .env || printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)" > .env
+cp -n apps/api/.env.example apps/api/.env
+# Em apps/api/.env, use a senha do .env da raiz em DATABASE_URL:
+# postgresql://trilha:SENHA@127.0.0.1:5432/trilha
+# Defina JWT_SECRET com outro valor, gerado separadamente com openssl rand -hex 32.
 
 # 4. Banco
 docker compose up -d db
@@ -102,6 +107,13 @@ cd ../..
 # 6. Servidor em desenvolvimento
 npm run dev:api
 ```
+
+Para um volume existente, alterar POSTGRES_PASSWORD no Compose não troca a senha do usuário no PostgreSQL. Para substituir uma senha antiga, use o terminal interativo abaixo. Atualize o .env da raiz e a DATABASE_URL da API com a mesma nova senha. Recrie o serviço sem remover o volume e reinicie a API.
+
+~~~bash
+docker compose exec db psql -U trilha -d trilha -c '\password trilha'
+docker compose up -d --force-recreate db
+~~~
 
 Verifique em `GET http://localhost:3000/health`. A resposta esperada é:
 
@@ -215,5 +227,12 @@ npm test -w apps/api
 9. Front-end (Next.js) e publicação.
 
 ## Segurança e privacidade
+
+- O JWT dura 15 minutos. POST /auth/logout encerra a sessão indicada pelo Bearer. O reinício da API encerra todas as sessões. Gere uma chave própria por ambiente e substitua qualquer chave anteriormente versionada.
+- A API mantém sessões e limites em memória em um único processo. Para múltiplas instâncias, use armazenamento compartilhado antes de escalar. Os limites por IP usam o endereço da conexão com a API. As requisições do servidor Next.js compartilham esse endereço.
+- Por IP e por minuto, são permitidos 30 logins, 20 aceites, 30 consultas e 20 envios de correção. Listagem e busca compartilham 120 consultas. Após cinco tentativas de login por conta, a espera começa em 30 segundos e dobra até cinco minutos. Sucesso ou fim da janela de 15 minutos zera o contador. Respostas 429 informam Retry-After em segundos.
+- O scrypt usa N=16384, r=8 e p=5. O login válido atualiza hashes anteriores com o mesmo N e r e menor p.
+- A busca por nome ou e-mail usa POST /student-applications/search com o texto no campo search do JSON. Use GET /student-applications para listar sem pesquisa. Configure proxies e monitoramento para omitir corpos, credenciais, cookies e parâmetros sensíveis dos logs.
+- O formulário de correção exige conta ativa e exibe somente os campos solicitados.
 
 Parte dos usuários é menor de idade, então a privacidade é tratada desde o início: senhas com hash forte, tokens de uso único guardados só como hash, logs sem dados pessoais, arquivos privados acessados por URL assinada e temporária. O checklist completo será publicado no fechamento da Etapa 1.

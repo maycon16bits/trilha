@@ -59,7 +59,7 @@ paths:
       operationId: authenticateUser
       tags: [Autenticação]
       summary: Entrar com e-mail e senha
-      description: O JWT expira em 15 minutos e contém o ID do usuário em sub e seu papel em role.
+      description: O JWT expira em 15 minutos e contém o ID do usuário em sub e seu papel em role. O jti identifica a sessão.
       requestBody:
         required: true
         content:
@@ -99,8 +99,23 @@ paths:
                 error:
                   code: INVALID_CREDENTIALS
                   message: Credenciais inválidas ou conta inativa.
+        "429":
+          $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [Autenticação]
+      summary: Encerrar a sessão atual
+      description: Invalida apenas o JWT enviado. As demais sessões da conta continuam válidas.
+      security:
+        - accessToken: []
+      responses:
+        "204":
+          description: Sessão encerrada.
+        "401":
+          description: JWT ausente, inválido, revogado ou expirado.
   /invitations:
     post:
       operationId: createStudentInvitation
@@ -223,6 +238,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
   /student-applications:
@@ -232,7 +249,7 @@ paths:
       summary: Listar convites e candidaturas de alunos
       description: >-
         Exige um coordenador ativo. O convite usado é apresentado na mesma linha da candidatura.
-        A busca e o filtro por status são aplicados antes da paginação. Com o filtro PENDING, a fila
+        Para buscar por nome ou e-mail, use POST /student-applications/search. Com o filtro PENDING, a fila
         usa a data de envio ou reenvio da candidatura, da mais antiga à mais recente.
       security:
         - accessToken: []
@@ -242,11 +259,6 @@ paths:
           description: Restringe a listagem ao status exibido no painel.
           schema:
             $ref: "#/components/schemas/StudentApplicationListStatus"
-        - name: search
-          in: query
-          description: Busca por trecho do nome ou e-mail, sem distinguir maiúsculas de minúsculas.
-          schema:
-            type: string
         - name: page
           in: query
           schema:
@@ -281,6 +293,74 @@ paths:
           $ref: "#/components/responses/CoordinatorUnauthorized"
         "403":
           $ref: "#/components/responses/CoordinatorForbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /student-applications/search:
+    post:
+      operationId: searchStudentApplications
+      tags: [Candidaturas]
+      summary: Buscar convites e candidaturas por nome ou e-mail
+      description: Exige um coordenador ativo. Envie o texto somente no corpo. A busca ignora maiúsculas e minúsculas e ocorre antes da paginação.
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [search]
+              properties:
+                search:
+                  type: string
+                  maxLength: 254
+            example:
+              search: Silva
+      parameters:
+        - name: status
+          in: query
+          description: Restringe a listagem ao status exibido no painel.
+          schema:
+            $ref: "#/components/schemas/StudentApplicationListStatus"
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: Página de convites e candidaturas.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentApplicationList"
+        "400":
+          description: Status ou parâmetro de consulta inválido.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
   "/student-applications/{studentId}":
@@ -445,8 +525,16 @@ paths:
                   $ref: "#/components/schemas/CorrectionFields"
             example:
               fields:
+                - name
+                - birthDate
+                - educationLevel
                 - schoolName
+                - schoolSituation
+                - schoolType
+                - emergencyContact.name
+                - emergencyContact.relationship
                 - emergencyContact.phone
+                - emergencyContact.isGuardian
       responses:
         "201":
           description: Correção solicitada.
@@ -500,7 +588,7 @@ paths:
       operationId: viewStudentApplicationCorrection
       tags: [Candidaturas]
       summary: Consultar formulário de correção
-      description: O token de correção autoriza a consulta. Ele poderá ser reutilizado no envio das alterações.
+      description: Exige uma conta de aluno ativa e um token de correção válido. Retorna somente os campos solicitados. A consulta não consome o token.
       security:
         - correctionToken: []
       responses:
@@ -521,26 +609,13 @@ paths:
                     type: string
                     format: date-time
                   form:
-                    $ref: "#/components/schemas/CorrectionForm"
-              example:
-                fields:
-                  - schoolName
-                  - emergencyContact.phone
-                expiresAt: "2026-12-16T12:00:00.000Z"
-                form:
-                  name: Maria Silva
-                  birthDate: "2005-01-01"
-                  educationLevel: HIGH_SCHOOL_3
                   schoolName: Escola Estadual
-                  schoolSituation: STUDYING
-                  schoolType: PUBLIC
                   emergencyContact:
-                    name: Joana Silva
-                    relationship: mãe
                     phone: "81988887777"
-                    isGuardian: true
         "410":
           $ref: "#/components/responses/CorrectionUnavailable"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
   /student-applications/correction/submit:
@@ -606,6 +681,8 @@ paths:
                     missingFields: [emergencyContact.phone]
         "410":
           $ref: "#/components/responses/CorrectionUnavailable"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
 components:
@@ -636,6 +713,18 @@ components:
         type: string
         const: no-store
   responses:
+    RateLimited:
+      description: Limite de tentativas atingido.
+      headers:
+        Retry-After:
+          description: Tempo de espera em segundos.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
     CoordinatorUnauthorized:
       description: "JWT ausente, inválido ou expirado, ou conta sem os requisitos de acesso."
       content:
@@ -1013,14 +1102,9 @@ components:
           - emergencyContact.isGuardian
     CorrectionForm:
       type: object
-      required:
-        - name
-        - birthDate
-        - educationLevel
-        - schoolName
-        - schoolSituation
-        - schoolType
-        - emergencyContact
+      description: Somente os campos presentes em fields, com os dados de contato agrupados em emergencyContact.
+      minProperties: 1
+      additionalProperties: false
       properties:
         name:
           type: string
@@ -1038,7 +1122,18 @@ components:
         schoolType:
           $ref: "#/components/schemas/SchoolType"
         emergencyContact:
-          $ref: "#/components/schemas/EmergencyContact"
+          type: object
+          minProperties: 1
+          additionalProperties: false
+          properties:
+            name:
+              type: string
+            relationship:
+              type: string
+            phone:
+              type: string
+            isGuardian:
+              type: boolean
     CorrectionChanges:
       type: object
       properties:
