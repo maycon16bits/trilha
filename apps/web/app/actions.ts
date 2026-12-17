@@ -21,6 +21,9 @@ export async function login(_: LoginState, form: FormData): Promise<LoginState> 
     body: JSON.stringify({ email, password }),
   });
 
+  if (response?.status === 429) {
+    return { error: "Muitas tentativas. Aguarde um pouco antes de tentar novamente." };
+  }
   if (response?.status === 400 || response?.status === 401) {
     return { error: "E-mail ou senha inválidos, ou conta inativa." };
   }
@@ -42,6 +45,7 @@ export async function login(_: LoginState, form: FormData): Promise<LoginState> 
 
   // O papel orienta a interface. A API valida o JWT ao servir a listagem.
   if (claims.role !== role) {
+    await revoke(accessToken);
     return { error: "Esta conta não pertence à área selecionada." };
   }
   const maxAge = Math.min(900, Math.floor((claims.exp ?? 0) - Date.now() / 1000));
@@ -50,7 +54,10 @@ export async function login(_: LoginState, form: FormData): Promise<LoginState> 
   }
 
   const store = await cookies();
+  const previous = store.get(sessionCookie)?.value;
+  if (previous) await revoke(previous);
   if (role === "STUDENT") {
+    await revoke(accessToken);
     store.delete(sessionCookie);
     return { success: "Login realizado. A área do aluno estará disponível em uma próxima etapa." };
   }
@@ -65,7 +72,18 @@ export async function login(_: LoginState, form: FormData): Promise<LoginState> 
   redirect("/candidaturas");
 }
 
+async function revoke(token: string) {
+  return apiRequest("/auth/logout", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token },
+  });
+}
+
 export async function logout() {
-  (await cookies()).delete(sessionCookie);
+  const store = await cookies();
+  const token = store.get(sessionCookie)?.value;
+  const response = token ? await revoke(token) : null;
+  store.delete(sessionCookie);
+  if (token && !response?.ok && response?.status !== 401) redirect("/?sessao=desconectada");
   redirect("/");
 }

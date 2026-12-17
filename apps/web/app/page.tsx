@@ -20,6 +20,7 @@ export default async function LoginPage({
         <p className="overline">Portal de inscrições</p>
         <h1>Entrar no Trilha</h1>
         {sessao === "invalida" && <p className="notice" role="status">Entre com sua conta de coordenação para acessar as candidaturas.</p>}
+        {sessao === "desconectada" && <p className="notice" role="alert">Você saiu deste navegador. Não foi possível confirmar a revogação na API. A sessão expira em até 15 minutos.</p>}
         <LoginForm />
       </section>
     </main>
