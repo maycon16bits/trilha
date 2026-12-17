@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { createHash } from "node:crypto";
 import { plainToInstance } from "class-transformer";
 import { IsInt, IsNotEmpty, IsString, Matches, Max, Min, validateSync } from "class-validator";
 
@@ -27,5 +28,13 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     throw new Error(`Variáveis de ambiente inválidas:\n${details}`);
   }
 
+  // Reject the signing key previously committed in .env.example, including uppercase variants.
+  const fingerprint = createHash("sha256").update(Buffer.from(env.JWT_SECRET, "hex")).digest("hex");
+  if (
+    fingerprint === "93731cf929460917cb844c3646d4464476ea7cc38504cbe031a1ef3a7dad98a4" ||
+    /^(.)\1+$/i.test(env.JWT_SECRET)
+  ) {
+    throw new Error("JWT_SECRET inseguro. Gere uma nova chave com openssl rand -hex 32.");
+  }
   return env;
 }
