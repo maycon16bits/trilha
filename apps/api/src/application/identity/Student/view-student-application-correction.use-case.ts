@@ -9,17 +9,23 @@ export class ViewStudentApplicationCorrectionUseCase {
   async execute({ token }: { token: string }) {
     const { request, user, student } = await loadCorrection(this.access, token);
 
+    const fields = new Set(request.fields);
+    const contact = student.emergencyContact.toJSON();
+    const emergencyContact = Object.fromEntries(
+      Object.entries(contact).filter(([key]) => request.fields.some((field) => field === "emergencyContact." + key)),
+    );
+
     return {
       fields: request.fields,
       expiresAt: request.expiresAt,
       form: {
-        name: user.name,
-        birthDate: student.birthDate.toISOString().slice(0, 10),
-        educationLevel: student.educationLevel,
-        schoolName: student.schoolName,
-        schoolSituation: student.schoolSituation,
-        schoolType: student.schoolType,
-        emergencyContact: student.emergencyContact.toJSON(),
+        ...(fields.has("name") && { name: user.name }),
+        ...(fields.has("birthDate") && { birthDate: student.birthDate.toISOString().slice(0, 10) }),
+        ...(fields.has("educationLevel") && { educationLevel: student.educationLevel }),
+        ...(fields.has("schoolName") && { schoolName: student.schoolName }),
+        ...(fields.has("schoolSituation") && { schoolSituation: student.schoolSituation }),
+        ...(fields.has("schoolType") && { schoolType: student.schoolType }),
+        ...(Object.keys(emergencyContact).length && { emergencyContact }),
       },
     };
   }

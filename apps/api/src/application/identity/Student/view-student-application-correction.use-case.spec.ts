@@ -52,6 +52,7 @@ async function setup() {
     expiresAt,
   });
   return {
+    users,
     view: new ViewStudentApplicationCorrectionUseCase(access),
     students,
     corrections,
@@ -65,6 +66,13 @@ async function setup() {
 }
 
 describe("ViewStudentApplicationCorrectionUseCase", () => {
+  it("rejects a valid correction token after account deactivation", async () => {
+    const { users, user, token, view } = await setup();
+    user.deactivate(new Date());
+    await users.save(user);
+    await expect(view.execute({ token })).rejects.toThrow(StudentApplicationCorrectionUnavailableError);
+  });
+
   it("returns the previous form values and allowed fields without consuming the token", async () => {
     const { view, token, student, user, fields, expiresAt } = await setup();
     const expected = {
@@ -72,12 +80,7 @@ describe("ViewStudentApplicationCorrectionUseCase", () => {
       expiresAt,
       form: {
         name: user.name,
-        birthDate: "2007-01-01",
-        educationLevel: student.educationLevel,
-        schoolName: student.schoolName,
-        schoolSituation: student.schoolSituation,
-        schoolType: student.schoolType,
-        emergencyContact: student.emergencyContact.toJSON(),
+        emergencyContact: { phone: student.emergencyContact.phone.value },
       },
     };
     await expect(view.execute({ token })).resolves.toEqual(expected);

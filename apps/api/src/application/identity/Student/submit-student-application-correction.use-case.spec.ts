@@ -67,6 +67,13 @@ async function setup(
 }
 
 describe("SubmitStudentApplicationCorrectionUseCase", () => {
+  it("rejects a valid correction token after account deactivation", async () => {
+    const { users, user, token, submit } = await setup();
+    user.deactivate(new Date());
+    await users.save(user);
+    await expect(submit.execute({ token, changes: {} })).rejects.toThrow(StudentApplicationCorrectionUnavailableError);
+  });
+
   it("updates allowed fields across records, keeps other fields and consumes the token", async () => {
     const { submit, users, students, corrections, user, student, token, tokenHash } = await setup();
     const input = { token, changes: { name: " Ana   Silva ", "emergencyContact.phone": "81977776666" } };

@@ -1,5 +1,5 @@
 import { BaseError } from "../../../domain/errors/base.error";
-import { ApprovalStatus, UserRole } from "../../../domain/identity/enums";
+import { ApprovalStatus, UserRole, UserStatus } from "../../../domain/identity/enums";
 import type { StudentRepository, UserRepository } from "../../../domain/identity/repositories";
 import type { Student } from "../../../domain/identity/entities/student.entity";
 import type {
@@ -62,7 +62,11 @@ export async function loadCorrection(access: CorrectionAccess, token: string) {
     access.users.findById(request.studentId),
     access.students.findById(request.studentId),
   ]);
-  if (user?.role !== UserRole.STUDENT || student?.approvalStatus !== ApprovalStatus.CORRECTION_REQUESTED) {
+  if (
+    user?.role !== UserRole.STUDENT ||
+    user.status !== UserStatus.ACTIVE ||
+    student?.approvalStatus !== ApprovalStatus.CORRECTION_REQUESTED
+  ) {
     throw new StudentApplicationCorrectionUnavailableError();
   }
 

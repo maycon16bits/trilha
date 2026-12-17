@@ -139,7 +139,11 @@ describe("PrismaStudentApplicationCorrectionRepository", () => {
       data: { completedAt: input.now },
     });
     expect(updateMany).toHaveBeenCalledWith({
-      where: { userId: studentId, approvalStatus: ApprovalStatus.CORRECTION_REQUESTED },
+      where: {
+        userId: studentId,
+        approvalStatus: ApprovalStatus.CORRECTION_REQUESTED,
+        user: { status: "ACTIVE", role: "STUDENT" },
+      },
       data: expect.objectContaining({ approvalStatus: ApprovalStatus.PENDING, schoolName: input.student.schoolName }),
     });
     expect(updateContact).toHaveBeenCalledWith({

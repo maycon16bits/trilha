@@ -8,7 +8,7 @@ import type {
   StudentApplicationCorrectionRequest,
   StudentApplicationCorrectionRequestRepository,
 } from "../../application/identity/Student";
-import { ApprovalStatus } from "../../domain/identity/enums";
+import { ApprovalStatus, UserStatus, UserRole } from "../../domain/identity/enums";
 import type { InMemoryUserRepository } from "./in-memory-user.repository";
 import type { InMemoryStudentRepository } from "./in-memory-student.repository";
 
@@ -72,6 +72,11 @@ export class InMemoryStudentApplicationCorrectionRepository
   async complete({ request, student, name, now }: CompleteStudentApplicationCorrection): Promise<boolean> {
     const currentStudent = await this.students.findById(request.studentId);
     if (currentStudent?.approvalStatus !== ApprovalStatus.CORRECTION_REQUESTED) return false;
+
+    if (this.users) {
+      const user = await this.users.findById(request.studentId);
+      if (user?.status !== UserStatus.ACTIVE || user.role !== UserRole.STUDENT) return false;
+    }
 
     const stored = this.requests.find((item) => item.id.equals(request.id) && item.studentId.equals(request.studentId));
     if (!stored || stored.completedAt || stored.expiresAt <= now) return false;

@@ -13,7 +13,7 @@ import type {
 } from "../../../application/identity/Student";
 import { StudentApplicationCorrectionUnavailableError } from "../../../application/identity/Student";
 import { UniqueEntityId } from "../../../domain/shared/unique-entity-id";
-import { ApprovalStatus } from "../../../domain/identity/enums";
+import { ApprovalStatus, UserStatus, UserRole } from "../../../domain/identity/enums";
 import type { PrismaClient } from "../../../generated/prisma/client";
 
 @Service()
@@ -92,7 +92,11 @@ export class PrismaStudentApplicationCorrectionRepository
         if (claimed.count === 0) return false;
 
         const updated = await transaction.student.updateMany({
-          where: { userId: studentId, approvalStatus: ApprovalStatus.CORRECTION_REQUESTED },
+          where: {
+            userId: studentId,
+            approvalStatus: ApprovalStatus.CORRECTION_REQUESTED,
+            user: { status: UserStatus.ACTIVE, role: UserRole.STUDENT },
+          },
           data: {
             birthDate: changedFields.has("birthDate") ? student.birthDate : undefined,
             educationLevel: changedFields.has("educationLevel") ? student.educationLevel : undefined,

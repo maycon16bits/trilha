@@ -100,12 +100,8 @@ describe("GET /student-applications/correction/form", () => {
       expiresAt: expect.any(String),
       form: {
         name: user.name,
-        birthDate: "2007-01-01",
-        educationLevel: student.educationLevel,
         schoolName: student.schoolName,
-        schoolSituation: student.schoolSituation,
-        schoolType: student.schoolType,
-        emergencyContact: student.emergencyContact.toJSON(),
+        emergencyContact: { phone: student.emergencyContact.phone.value },
       },
     });
     await request(app).get(formRoute).set("Authorization", authorization).expect(200);
