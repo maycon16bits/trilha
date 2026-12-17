@@ -1,4 +1,4 @@
-import { createHmac, randomBytes } from "node:crypto";
+import { createHmac, randomBytes, scryptSync } from "node:crypto";
 import { CryptoService, JwtAccessTokenService } from "../../../infrastructure/security";
 import { InMemoryUserRepository } from "../../../test/repositories/in-memory-user.repository";
 import { AuthenticateUserUseCase } from "./authenticate-user.use-case";
@@ -38,10 +38,44 @@ describe("AuthenticateUserUseCase", () => {
 
     expect(JSON.parse(Buffer.from(header, "base64url").toString())).toEqual({ alg: "HS256", typ: "JWT" });
     const claims = JSON.parse(Buffer.from(payload, "base64url").toString());
-    expect(claims).toEqual({ sub: user.id.toString(), role, iat: expect.any(Number), exp: expect.any(Number) });
+    expect(claims).toEqual({
+      sub: user.id.toString(),
+      role,
+      jti: expect.any(String),
+      iat: expect.any(Number),
+      exp: expect.any(Number),
+    });
     expect(claims.exp - claims.iat).toBe(900);
     expect(signature).toBe(createHmac("sha256", key).update(`${header}.${payload}`).digest("base64url"));
   });
+
+  it("runs password verification even for unknown accounts", async () => {
+    const verify = jest.spyOn(crypto, "verifyPassword");
+    try {
+      await expect(useCase.execute({ email, password })).rejects.toMatchObject(invalidCredentials);
+      expect(verify).toHaveBeenCalledWith(password, undefined);
+    } finally {
+      verify.mockRestore();
+    }
+  });
+
+  it("upgrades the old scrypt work factor only after a successful login", async () => {
+    const salt = randomBytes(16);
+    const hash = scryptSync(password, salt, 64, { N: 16384, r: 8, p: 1 });
+    const previous = "scrypt$N=16384,r=8,p=1$" + salt.toString("hex") + "$" + hash.toString("hex");
+    const user = User.create(
+      { name: "Ana", email, phone: "81999999999", passwordHash: previous, role: UserRole.STUDENT },
+      new Date(),
+    );
+    await users.add(user);
+    await expect(useCase.execute({ email, password: "wrong" })).rejects.toMatchObject(invalidCredentials);
+    expect((await users.findById(user.id))?.passwordHash).toBe(previous);
+    await useCase.execute({ email, password });
+    const current = (await users.findById(user.id))!.passwordHash;
+    expect(current).not.toBe(previous);
+    expect(crypto.needsRehash(current)).toBe(false);
+    await expect(crypto.verifyPassword(password, current)).resolves.toBe(true);
+  }, 20000);
 
   it("rejeita e-mail não cadastrado", async () => {
     await expect(useCase.execute({ email, password })).rejects.toMatchObject(invalidCredentials);

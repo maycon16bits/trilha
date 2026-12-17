@@ -6,8 +6,8 @@ import type { UserRole } from "../../domain/identity/enums";
 import type { JwtAccessTokenService } from "../../infrastructure/security/jwt-access-token.service";
 
 export type AuthenticatedUser = { id: string; role: UserRole };
-export type AuthenticatedRequest = Request & { authenticatedUser?: AuthenticatedUser };
-export type AccessTokenVerifier = Pick<JwtAccessTokenService, "verify">;
+export type AuthenticatedRequest = Request & { authenticatedUser?: AuthenticatedUser; revokeSession?: () => void };
+export type AccessTokenVerifier = Pick<JwtAccessTokenService, "verify" | "revoke">;
 
 export const ACCESS_TOKEN_VERIFIER = "accessTokenVerifier";
 
@@ -17,8 +17,8 @@ export class AuthenticationMiddleware implements ExpressMiddlewareInterface {
   use(request: AuthenticatedRequest, _response: Response, next: NextFunction): void {
     const token = /^Bearer +([^\s]+)$/i.exec(request.headers.authorization ?? "")?.[1];
     const verifier: AccessTokenVerifier | undefined = request.app.locals[ACCESS_TOKEN_VERIFIER];
-    const identity = token ? verifier?.verify(token) : null;
-    if (!identity) {
+    const identity = token && verifier?.verify(token);
+    if (!identity || !token || !verifier) {
       next(new UnauthorizedError("Token de acesso ausente ou inválido"));
       return;
     }
@@ -28,6 +28,7 @@ export class AuthenticationMiddleware implements ExpressMiddlewareInterface {
       return;
     }
 
+    request.revokeSession = () => verifier.revoke(token);
     request.authenticatedUser = { id: identity.sub, role: identity.role };
     next();
   }

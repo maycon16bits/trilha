@@ -59,6 +59,16 @@ describe("AuthenticationMiddleware", () => {
     expect(next).toHaveBeenCalledWith(expect.any(UnauthorizedError));
   });
 
+  it("revokes only the selected session, even for logins in the same second", () => {
+    const identity = { sub, role: UserRole.COORDINATOR };
+    const first = tokens.sign(identity);
+    const second = tokens.sign(identity);
+    const { request } = authenticate("Bearer " + first);
+    request.revokeSession!();
+    expect(tokens.verify(first)).toBeNull();
+    expect(tokens.verify(second)).toEqual(identity);
+  });
+
   it("retorna 401 para token expirado", () => {
     const clock = jest.spyOn(Date, "now").mockReturnValue(0);
     const token = tokens.sign({ sub, role: UserRole.STUDENT });

@@ -14,6 +14,7 @@ describe("POST /auth/login", () => {
   const credentials = { email: "usuario@example.com", password: "Senha-segura-123" };
   const key = randomBytes(32);
   const crypto = new CryptoService();
+  const tokens = new JwtAccessTokenService(key);
   let prisma: ReturnType<typeof createPrismaClient>;
   let users: PrismaUserRepository;
   let app: ReturnType<typeof createApp>;
@@ -30,10 +31,11 @@ describe("POST /auth/login", () => {
     app = createApp({
       prisma,
       controllers: [AuthController],
+      accessTokenVerifier: tokens,
       services: [
         {
           id: AuthenticateUserUseCase,
-          value: new AuthenticateUserUseCase(users, crypto, new JwtAccessTokenService(key)),
+          value: new AuthenticateUserUseCase(users, crypto, tokens),
         },
       ],
     });
@@ -53,6 +55,14 @@ describe("POST /auth/login", () => {
     await users.add(user);
     return user;
   }
+
+  it("invalidates the current session on logout", async () => {
+    await addUser();
+    const login = await request(app).post("/auth/login").send(credentials).expect(200);
+    const authorization = "Bearer " + login.body.accessToken;
+    await request(app).post("/auth/logout").set("Authorization", authorization).expect(204);
+    await request(app).post("/auth/logout").set("Authorization", authorization).expect(401);
+  });
 
   it("retorna um JWT assinado com o ID e a role persistidos", async () => {
     const user = await addUser(UserRole.COORDINATOR);

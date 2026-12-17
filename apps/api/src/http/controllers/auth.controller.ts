@@ -1,4 +1,5 @@
-import { Body, Header, HttpCode, JsonController, Post } from "routing-controllers";
+import { Body, Header, HttpCode, JsonController, OnUndefined, Post, Req } from "routing-controllers";
+import { Authenticated, type AuthenticatedRequest } from "../middleware/authentication.middleware";
 import { Service } from "typedi";
 import { AuthenticateUserUseCase } from "../../application/identity/Auth/authenticate-user.use-case";
 import { AuthenticateUserDto } from "../dtos/authenticate-user.dto";
@@ -7,6 +8,14 @@ import { AuthenticateUserDto } from "../dtos/authenticate-user.dto";
 @JsonController("/auth")
 export class AuthController {
   constructor(private readonly authenticateUser: AuthenticateUserUseCase) {}
+
+  @Post("/logout")
+  @Authenticated()
+  @Header("Cache-Control", "no-store")
+  @OnUndefined(204)
+  logout(@Req() request: AuthenticatedRequest) {
+    request.revokeSession!();
+  }
 
   @Post("/login")
   @HttpCode(200)
