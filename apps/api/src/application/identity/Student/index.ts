@@ -7,3 +7,4 @@ export * from "./request-student-application-correction.use-case";
 export * from "./student-application-correction";
 export * from "./view-student-application-correction.use-case";
 export * from "./submit-student-application-correction.use-case";
+export * from "./list-student-applications.use-case";
