@@ -6,7 +6,10 @@ import { ApprovalStatus, EducationLevel, SchoolSituation, SchoolType } from "../
 import { Phone } from "../../../domain/identity/value-objects";
 import { UniqueEntityId } from "../../../domain/shared/unique-entity-id";
 import { Student } from "../../../domain/identity/entities/student.entity";
-import type { StudentRepository } from "../../../domain/identity/repositories/student.repository";
+import type {
+  StudentApplicationSummary,
+  StudentRepository,
+} from "../../../domain/identity/repositories/student.repository";
 import type { Prisma } from "../../../generated/prisma/client";
 
 @Service()
@@ -14,9 +17,16 @@ export class PrismaStudentRepository implements StudentRepository {
   constructor(
     @Inject(PRISMA)
     private readonly prisma: {
-      student: Pick<Prisma.TransactionClient["student"], "create" | "findUnique" | "updateMany">;
+      student: Pick<Prisma.TransactionClient["student"], "findMany" | "create" | "findUnique" | "updateMany">;
     },
   ) {}
+
+  async findApplicationSummaries(): Promise<StudentApplicationSummary[]> {
+    const rows = await this.prisma.student.findMany({
+      select: { userId: true, approvalStatus: true, createdAt: true },
+    });
+    return rows.map((row) => ({ ...row, approvalStatus: ApprovalStatus[row.approvalStatus] }));
+  }
 
   async findById(id: UniqueEntityId): Promise<Student | null> {
     const row = await this.prisma.student.findUnique({

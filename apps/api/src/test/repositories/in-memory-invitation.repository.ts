@@ -1,6 +1,6 @@
 import { ConflictError } from "../../domain/errors/conflict.error";
 import { Invitation } from "../../domain/identity/entities/invitation.entity";
-import { InvitationStatus } from "../../domain/identity/enums";
+import { InvitationStatus, UserRole } from "../../domain/identity/enums";
 import type { InvitationRepository } from "../../domain/identity/repositories/invitation.repository";
 import type { Email } from "../../domain/identity/value-objects";
 
@@ -24,6 +24,12 @@ function copy(invitation: Invitation, state = invitation): Invitation {
 
 export class InMemoryInvitationRepository implements InvitationRepository {
   private readonly invitations = new Map<string, Invitation>();
+
+  async findStudentInvitations(): Promise<Invitation[]> {
+    return [...this.invitations.values()]
+      .filter((invitation) => invitation.role === UserRole.STUDENT)
+      .map((invitation) => copy(invitation));
+  }
 
   async findByTokenHash(tokenHash: string): Promise<Invitation | null> {
     const invitation = [...this.invitations.values()].find((item) => item.tokenHash === tokenHash);

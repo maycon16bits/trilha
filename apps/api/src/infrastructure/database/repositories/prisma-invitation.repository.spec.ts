@@ -38,6 +38,7 @@ describe("PrismaInvitationRepository", () => {
     invitation: {
       findUnique: jest.fn(),
       findFirst: jest.fn(),
+      findMany: jest.fn(),
       create: jest.fn(),
       updateMany: jest.fn(),
     },
@@ -214,5 +215,12 @@ describe("PrismaInvitationRepository", () => {
 
       await expect(repository.save(invitation)).rejects.toMatchObject({ code: "INVITATION_UPDATE_CONFLICT" });
     });
+  });
+
+  it("lists and restores only student invitations", async () => {
+    prisma.invitation.findMany.mockResolvedValue([row]);
+
+    expect((await repository.findStudentInvitations()).map((item) => item.toJSON())).toEqual([invitation.toJSON()]);
+    expect(prisma.invitation.findMany).toHaveBeenCalledWith({ where: { role: UserRole.STUDENT } });
   });
 });

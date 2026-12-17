@@ -21,7 +21,7 @@ describe("PrismaStudentRepository", () => {
   it("creates the student and nests the emergency contact in the same query", async () => {
     const create = jest.fn().mockResolvedValue({});
     const repository = new PrismaStudentRepository({
-      student: { create, findUnique: jest.fn(), updateMany: jest.fn() },
+      student: { create, findMany: jest.fn(), findUnique: jest.fn(), updateMany: jest.fn() },
     });
 
     await repository.add(student);
@@ -55,7 +55,7 @@ describe("PrismaStudentRepository", () => {
     const error = new Error("student write failed");
     const create = jest.fn().mockRejectedValue(error);
     const repository = new PrismaStudentRepository({
-      student: { create, findUnique: jest.fn(), updateMany: jest.fn() },
+      student: { create, findMany: jest.fn(), findUnique: jest.fn(), updateMany: jest.fn() },
     });
 
     await expect(repository.add(student)).rejects.toBe(error);
@@ -64,7 +64,7 @@ describe("PrismaStudentRepository", () => {
   it("persists a rejection only while the application is pending", async () => {
     const updateMany = jest.fn().mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
     const repository = new PrismaStudentRepository({
-      student: { create: jest.fn(), findUnique: jest.fn(), updateMany },
+      student: { create: jest.fn(), findMany: jest.fn(), findUnique: jest.fn(), updateMany },
     });
     const coordinatorId = new UniqueEntityId();
     const rejected = Student.restore(
@@ -90,5 +90,16 @@ describe("PrismaStudentRepository", () => {
       },
     });
     await expect(repository.save(rejected)).rejects.toMatchObject({ code: "INVALID_STATUS_TRANSITION" });
+  });
+
+  it("selects student IDs, application statuses and original submission dates", async () => {
+    const summary = { userId: student.id.toString(), approvalStatus: ApprovalStatus.PENDING, createdAt: now };
+    const findMany = jest.fn().mockResolvedValue([summary]);
+    const repository = new PrismaStudentRepository({
+      student: { create: jest.fn(), findUnique: jest.fn(), updateMany: jest.fn(), findMany },
+    });
+
+    await expect(repository.findApplicationSummaries()).resolves.toEqual([summary]);
+    expect(findMany).toHaveBeenCalledWith({ select: { userId: true, approvalStatus: true, createdAt: true } });
   });
 });

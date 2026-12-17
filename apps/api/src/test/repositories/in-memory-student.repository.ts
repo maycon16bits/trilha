@@ -1,6 +1,9 @@
 import { Student } from "../../domain/identity/entities/student.entity";
 import { ApprovalStatus } from "../../domain/identity/enums";
-import type { StudentRepository } from "../../domain/identity/repositories";
+import type {
+  StudentApplicationSummary,
+  StudentRepository,
+} from "../../domain/identity/repositories/student.repository";
 import type { UniqueEntityId } from "../../domain/shared/unique-entity-id";
 
 export class InMemoryStudentRepository implements StudentRepository {
@@ -8,6 +11,14 @@ export class InMemoryStudentRepository implements StudentRepository {
 
   async add(student: Student): Promise<void> {
     this.students.set(student.id.toString(), this.copy(student));
+  }
+
+  async findApplicationSummaries(): Promise<StudentApplicationSummary[]> {
+    return [...this.students.values()].map((student) => ({
+      userId: student.id.toString(),
+      approvalStatus: student.approvalStatus,
+      createdAt: student.createdAt,
+    }));
   }
 
   async findById(id: UniqueEntityId): Promise<Student | null> {

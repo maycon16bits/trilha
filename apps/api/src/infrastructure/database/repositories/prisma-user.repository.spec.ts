@@ -22,7 +22,7 @@ const row = {
 
 describe("PrismaUserRepository", () => {
   const prisma = {
-    user: { findUnique: jest.fn(), create: jest.fn(), updateMany: jest.fn() },
+    user: { findMany: jest.fn(), findUnique: jest.fn(), create: jest.fn(), updateMany: jest.fn() },
   };
   let repository: PrismaUserRepository;
   let user: User;
@@ -157,6 +157,19 @@ describe("PrismaUserRepository", () => {
         code: "USER_UPDATE_CONFLICT",
         message: "User not found for update",
       });
+    });
+  });
+
+  it("selects only student account summaries for the requested IDs", async () => {
+    const summary = { id: row.id, name: row.name, email: row.email };
+    prisma.user.findMany.mockResolvedValue([summary]);
+
+    await expect(repository.findStudentAccountsByIds([row.id])).resolves.toEqual([summary]);
+    await expect(repository.findStudentAccountsByIds([])).resolves.toEqual([]);
+    expect(prisma.user.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.user.findMany).toHaveBeenCalledWith({
+      where: { id: { in: [row.id] }, role: UserRole.STUDENT },
+      select: { id: true, name: true, email: true },
     });
   });
 });

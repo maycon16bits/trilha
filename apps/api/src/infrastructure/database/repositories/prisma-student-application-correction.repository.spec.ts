@@ -13,6 +13,7 @@ function setup() {
   const create = jest.fn().mockResolvedValue({});
   const claim = jest.fn().mockResolvedValue({ count: 1 });
   const findUnique = jest.fn();
+  const findMany = jest.fn();
   const updateContact = jest.fn();
   const updateUser = jest.fn();
   const transaction = {
@@ -26,7 +27,7 @@ function setup() {
   );
   const repository = new PrismaStudentApplicationCorrectionRepository({
     $transaction: $transaction as unknown as PrismaClient["$transaction"],
-    studentApplicationCorrection: { findUnique } as unknown as PrismaClient["studentApplicationCorrection"],
+    studentApplicationCorrection: { findUnique, findMany } as unknown as PrismaClient["studentApplicationCorrection"],
   });
   const request: StudentApplicationCorrectionRequest = {
     id: new UniqueEntityId(),
@@ -55,7 +56,19 @@ function setup() {
     name: "Maria Silva",
     now: request.createdAt,
   };
-  return { repository, request, $transaction, updateMany, create, claim, findUnique, updateContact, updateUser, input };
+  return {
+    repository,
+    request,
+    $transaction,
+    updateMany,
+    create,
+    claim,
+    findUnique,
+    findMany,
+    updateContact,
+    updateUser,
+    input,
+  };
 }
 
 describe("PrismaStudentApplicationCorrectionRepository", () => {
@@ -162,5 +175,22 @@ describe("PrismaStudentApplicationCorrectionRepository", () => {
     updateContact.mockRejectedValue(error);
     await expect(repository.complete(input)).rejects.toBe(error);
     expect(updateUser).not.toHaveBeenCalled();
+  });
+
+  it("queries the latest correction summary for each requested student", async () => {
+    const { repository, request, findMany } = setup();
+    const studentId = request.studentId.toString();
+    const summary = { studentId, createdAt: request.createdAt, expiresAt: request.expiresAt, completedAt: null };
+    findMany.mockResolvedValue([summary]);
+
+    await expect(repository.findLatestByStudentIds([studentId])).resolves.toEqual([summary]);
+    await expect(repository.findLatestByStudentIds([])).resolves.toEqual([]);
+    expect(findMany).toHaveBeenCalledTimes(1);
+    expect(findMany).toHaveBeenCalledWith({
+      where: { studentId: { in: [studentId] } },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      distinct: ["studentId"],
+      select: { studentId: true, createdAt: true, expiresAt: true, completedAt: true },
+    });
   });
 });

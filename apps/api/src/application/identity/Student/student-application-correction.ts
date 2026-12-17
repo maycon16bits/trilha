@@ -23,6 +23,17 @@ export interface CompleteStudentApplicationCorrection {
   now: Date;
 }
 
+export interface StudentApplicationCorrectionSummary {
+  studentId: string;
+  createdAt: Date;
+  expiresAt: Date;
+  completedAt: Date | null;
+}
+
+export interface StudentApplicationCorrectionSummaryReader {
+  findLatestByStudentIds(ids: readonly string[]): Promise<StudentApplicationCorrectionSummary[]>;
+}
+
 export interface StudentApplicationCorrectionWriter {
   complete(input: CompleteStudentApplicationCorrection): Promise<boolean>;
 }

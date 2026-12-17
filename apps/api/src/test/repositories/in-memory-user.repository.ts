@@ -1,6 +1,7 @@
 import { ConflictError } from "../../domain/errors/conflict.error";
 import { User } from "../../domain/identity/entities/user.entity";
-import type { UserRepository } from "../../domain/identity/repositories/user.repository";
+import type { StudentAccountSummary, UserRepository } from "../../domain/identity/repositories/user.repository";
+import { UserRole } from "../../domain/identity/enums";
 import type { Email } from "../../domain/identity/value-objects";
 import type { UniqueEntityId } from "../../domain/shared/unique-entity-id";
 
@@ -22,6 +23,13 @@ function copy(user: User): User {
 
 export class InMemoryUserRepository implements UserRepository {
   private readonly users = new Map<string, User>();
+
+  async findStudentAccountsByIds(ids: readonly string[]): Promise<StudentAccountSummary[]> {
+    const selected = new Set(ids);
+    return [...this.users.values()]
+      .filter((user) => user.role === UserRole.STUDENT && selected.has(user.id.toString()))
+      .map((user) => ({ id: user.id.toString(), name: user.name, email: user.email.value }));
+  }
 
   async findById(id: UniqueEntityId): Promise<User | null> {
     const user = this.users.get(id.toString());

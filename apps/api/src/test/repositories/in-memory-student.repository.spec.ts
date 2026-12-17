@@ -87,4 +87,14 @@ describe("InMemoryStudentRepository", () => {
 
     expect((await repository.findById(student.id))?.approvalStatus).toBe(ApprovalStatus.PENDING);
   });
+
+  it("lists the stored application status and original submission date", async () => {
+    const student = makeStudent();
+    student.reject(new UniqueEntityId(), rejectionReason, decidedAt);
+    await repository.add(student);
+
+    await expect(repository.findApplicationSummaries()).resolves.toEqual([
+      { userId: student.id.toString(), approvalStatus: ApprovalStatus.REJECTED, createdAt: submittedAt },
+    ]);
+  });
 });

@@ -2,7 +2,14 @@ import type { UniqueEntityId } from "../../shared/unique-entity-id";
 import type { User } from "../entities/user.entity";
 import type { Email } from "../value-objects";
 
+export interface StudentAccountSummary {
+  id: string;
+  name: string;
+  email: string;
+}
+
 export interface UserRepository {
+  findStudentAccountsByIds(ids: readonly string[]): Promise<StudentAccountSummary[]>;
   findById(id: UniqueEntityId): Promise<User | null>;
   findByEmail(email: Email): Promise<User | null>;
   existsByEmail(email: Email): Promise<boolean>;

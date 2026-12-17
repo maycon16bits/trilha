@@ -193,4 +193,24 @@ describe("InMemoryInvitationRepository", () => {
       expect((await repository.findByTokenHash(tokenHash))?.revokedAt).toEqual(now);
     });
   });
+
+  it("includes used student invitations and excludes teacher invitations", async () => {
+    invitation.accept(userId, now);
+    await repository.add(invitation);
+    await repository.add(
+      Invitation.create(
+        {
+          role: UserRole.TEACHER,
+          email: otherEmail,
+          phone: invitation.phone,
+          tokenHash: otherHash,
+          invitedBy,
+          expiresAt,
+        },
+        createdAt,
+      ),
+    );
+
+    expect((await repository.findStudentInvitations()).map((item) => item.toJSON())).toEqual([invitation.toJSON()]);
+  });
 });

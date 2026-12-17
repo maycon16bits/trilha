@@ -143,4 +143,23 @@ describe("InMemoryUserRepository", () => {
       });
     });
   });
+
+  it("lists only requested students without including credentials", async () => {
+    const student = makeUser();
+    const teacher = User.create(
+      {
+        name: "Professor",
+        email: "teacher@example.com",
+        passwordHash: "hash",
+        role: UserRole.TEACHER,
+        phone: "81999999999",
+      },
+      now,
+    );
+    await Promise.all([repository.add(student), repository.add(teacher), repository.add(makeUser())]);
+
+    await expect(repository.findStudentAccountsByIds([student.id.toString(), teacher.id.toString()])).resolves.toEqual([
+      { id: student.id.toString(), name: student.name, email: student.email.value },
+    ]);
+  });
 });

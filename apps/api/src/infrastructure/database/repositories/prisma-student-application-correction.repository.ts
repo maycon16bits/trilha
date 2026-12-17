@@ -4,6 +4,8 @@ import type {
   CompleteStudentApplicationCorrection,
   StoredStudentApplicationCorrection,
   StudentApplicationCorrectionReader,
+  StudentApplicationCorrectionSummary,
+  StudentApplicationCorrectionSummaryReader,
   StudentApplicationCorrectionWriter,
   StudentApplicationCorrectionField,
   StudentApplicationCorrectionRequest,
@@ -19,6 +21,7 @@ export class PrismaStudentApplicationCorrectionRepository
   implements
     StudentApplicationCorrectionRequestRepository,
     StudentApplicationCorrectionReader,
+    StudentApplicationCorrectionSummaryReader,
     StudentApplicationCorrectionWriter
 {
   constructor(
@@ -46,6 +49,16 @@ export class PrismaStudentApplicationCorrectionRepository
         },
       });
       return true;
+    });
+  }
+
+  async findLatestByStudentIds(ids: readonly string[]): Promise<StudentApplicationCorrectionSummary[]> {
+    if (ids.length === 0) return [];
+    return this.prisma.studentApplicationCorrection.findMany({
+      where: { studentId: { in: [...ids] } },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      distinct: ["studentId"],
+      select: { studentId: true, createdAt: true, expiresAt: true, completedAt: true },
     });
   }
 

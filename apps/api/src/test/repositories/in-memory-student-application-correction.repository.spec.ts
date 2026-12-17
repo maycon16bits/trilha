@@ -134,4 +134,22 @@ describe("InMemoryStudentApplicationCorrectionRepository", () => {
     await expect(repository.findByTokenHash(request.tokenHash)).resolves.toMatchObject({ completedAt: null });
     expect((await students.findById(student.id))?.approvalStatus).toBe(ApprovalStatus.CORRECTION_REQUESTED);
   });
+
+  it("returns only the latest correction summary for the requested student", async () => {
+    const { repository, student, request } = await setup();
+    await repository.createForPendingApplication(request);
+    await repository.complete({
+      request: { ...request, completedAt: null },
+      student,
+      changedFields: new Set(),
+      now: request.createdAt,
+    });
+    const latest = { ...request, id: new UniqueEntityId(), tokenHash: "latest", createdAt: new Date("2026-12-10") };
+    await repository.createForPendingApplication(latest);
+
+    await expect(repository.findLatestByStudentIds([new UniqueEntityId().toString()])).resolves.toEqual([]);
+    await expect(repository.findLatestByStudentIds([student.id.toString()])).resolves.toEqual([
+      { studentId: student.id.toString(), createdAt: latest.createdAt, expiresAt: latest.expiresAt, completedAt: null },
+    ]);
+  });
 });

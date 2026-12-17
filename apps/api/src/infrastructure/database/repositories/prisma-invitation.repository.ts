@@ -3,6 +3,7 @@ import { PRISMA } from "../tokens";
 import { ConflictError } from "../../../domain/errors/conflict.error";
 import type { Invitation } from "../../../domain/identity/entities/invitation.entity";
 import type { InvitationRepository } from "../../../domain/identity/repositories/invitation.repository";
+import { UserRole } from "../../../domain/identity/enums";
 import type { Email } from "../../../domain/identity/value-objects";
 import { Prisma } from "../../../generated/prisma/client";
 import { invitationFromRow, invitationToRow } from "../mappers/invitation.mapper";
@@ -12,9 +13,17 @@ export class PrismaInvitationRepository implements InvitationRepository {
   constructor(
     @Inject(PRISMA)
     private readonly prisma: {
-      invitation: Pick<Prisma.TransactionClient["invitation"], "findUnique" | "findFirst" | "create" | "updateMany">;
+      invitation: Pick<
+        Prisma.TransactionClient["invitation"],
+        "findMany" | "findUnique" | "findFirst" | "create" | "updateMany"
+      >;
     },
   ) {}
+
+  async findStudentInvitations(): Promise<Invitation[]> {
+    const rows = await this.prisma.invitation.findMany({ where: { role: UserRole.STUDENT } });
+    return rows.map(invitationFromRow);
+  }
 
   async findByTokenHash(tokenHash: string): Promise<Invitation | null> {
     const row = await this.prisma.invitation.findUnique({ where: { tokenHash } });

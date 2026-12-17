@@ -2,6 +2,8 @@ import type {
   CompleteStudentApplicationCorrection,
   StoredStudentApplicationCorrection,
   StudentApplicationCorrectionReader,
+  StudentApplicationCorrectionSummary,
+  StudentApplicationCorrectionSummaryReader,
   StudentApplicationCorrectionWriter,
   StudentApplicationCorrectionRequest,
   StudentApplicationCorrectionRequestRepository,
@@ -14,6 +16,7 @@ export class InMemoryStudentApplicationCorrectionRepository
   implements
     StudentApplicationCorrectionRequestRepository,
     StudentApplicationCorrectionReader,
+    StudentApplicationCorrectionSummaryReader,
     StudentApplicationCorrectionWriter
 {
   private readonly requests: StoredStudentApplicationCorrection[] = [];
@@ -33,6 +36,31 @@ export class InMemoryStudentApplicationCorrectionRepository
 
     this.requests.push({ ...savedRequest, completedAt: null });
     return true;
+  }
+
+  async findLatestByStudentIds(ids: readonly string[]): Promise<StudentApplicationCorrectionSummary[]> {
+    const selected = new Set(ids);
+    const latest = new Map<string, StoredStudentApplicationCorrection>();
+    for (const request of this.requests) {
+      const studentId = request.studentId.toString();
+      if (!selected.has(studentId)) continue;
+
+      const current = latest.get(studentId);
+      if (
+        !current ||
+        request.createdAt > current.createdAt ||
+        (request.createdAt.getTime() === current.createdAt.getTime() && request.id.toString() > current.id.toString())
+      ) {
+        latest.set(studentId, request);
+      }
+    }
+
+    return [...latest].map(([studentId, request]) => ({
+      studentId,
+      createdAt: new Date(request.createdAt),
+      expiresAt: new Date(request.expiresAt),
+      completedAt: request.completedAt && new Date(request.completedAt),
+    }));
   }
 
   async findByTokenHash(tokenHash: string): Promise<StoredStudentApplicationCorrection | null> {
