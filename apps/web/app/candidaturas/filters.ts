@@ -11,9 +11,8 @@ export const statuses = {
 
 export type ApplicationFilters = { search: string; status: string; page: number };
 
-export function applicationQuery({ search, status, page }: ApplicationFilters) {
+export function applicationQuery({ status, page }: Pick<ApplicationFilters, "status" | "page">) {
   const params = new URLSearchParams({ page: String(page) });
-  if (search) params.set("search", search);
   if (status) params.set("status", status);
   return params.toString();
 }

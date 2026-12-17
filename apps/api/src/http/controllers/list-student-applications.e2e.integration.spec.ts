@@ -155,9 +155,10 @@ describe("GET /student-applications", () => {
     await addInvitation("silva@example.com");
 
     const response = await request(app)
-      .get(route)
+      .post(route + "/search")
       .set("Authorization", bearer(coordinator))
-      .query({ status: ApprovalStatus.PENDING, search: " SILVA ", page: 2, limit: 1 })
+      .query({ status: ApprovalStatus.PENDING, page: 2, limit: 1 })
+      .send({ search: " SILVA " })
       .expect(200);
 
     expect(response.body).toEqual({
@@ -209,7 +210,7 @@ describe("GET /student-applications", () => {
     await request(app).get(route).set("Authorization", bearer(coordinator)).expect(401);
   });
 
-  it.each(["page=0", "limit=101", "page=1.5", "status=UNKNOWN", "status=PENDING&status=APPROVED"])(
+  it.each(["search=Ana", "page=0", "limit=101", "page=1.5", "status=UNKNOWN", "status=PENDING&status=APPROVED"])(
     "returns 400 for an invalid query (%s)",
     async (query) => {
       const response = await request(app)

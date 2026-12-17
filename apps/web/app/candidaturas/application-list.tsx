@@ -1,42 +1,34 @@
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import { apiRequest } from "../api";
-import { applicationQuery, statuses, type ApplicationFilters } from "./filters";
+"use client";
 
-type Status = keyof typeof statuses;
-type CandidateList = {
-  items: {
-    studentId: string | null;
-    invitationId: string | null;
-    name: string | null;
-    email: string;
-    status: Status;
-    submittedAt: string | null;
-    invitedAt: string | null;
-  }[];
-  pagination: { page: number; total: number; totalPages: number };
-};
+import { useActionState } from "react";
+import { ApplicationFilterForm } from "./application-filter-form";
+import { statuses, type ApplicationFilters } from "./filters";
+import { searchApplications } from "./search";
 
 const dateFormatter = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Recife" });
 
-export async function ApplicationList({ token, filters }: { token: string; filters: ApplicationFilters }) {
+type ListState = Awaited<ReturnType<typeof searchApplications>>;
+
+export function ApplicationList({ initial }: { initial: ListState }) {
+  const [{ result, filters }, run, pending] = useActionState(
+    (_previous: ListState, input: ApplicationFilters) => searchApplications(input),
+    initial,
+  );
   const { page, search, status } = filters;
-  const query = (targetPage: number) => applicationQuery({ ...filters, page: targetPage });
-
-  const response = await apiRequest("/student-applications?" + query(page), {
-    headers: { Authorization: "Bearer " + token },
-  });
-  if (response?.status === 401 || response?.status === 403) redirect("/?sessao=invalida");
-
-  const result: CandidateList | null = response?.ok ? await response.json().catch(() => null) : null;
-  if (result && page > Math.max(1, result.pagination.totalPages)) {
-    redirect("/candidaturas?" + query(Math.max(1, result.pagination.totalPages)));
+  function changePage(target: number) {
+    return () => run({ ...filters, page: target });
   }
 
   return (
     <>
-      {!result ? (
-        <p className="notice error" role="alert">Não foi possível carregar as candidaturas. <Link href={"/candidaturas?" + query(page)}>Tentar novamente</Link></p>
+      <div className="application-list-header">
+        <h2 id="list-title">Inscrições e convites</h2>
+        <ApplicationFilterForm search={search} status={status} run={run} pending={pending} />
+      </div>
+      {pending ? (
+        <p className="notice" role="status">Carregando inscrições e convites…</p>
+      ) : !result ? (
+        <form className="notice error" role="alert" action={changePage(page)}>Não foi possível carregar as candidaturas. <button>Tentar novamente</button></form>
       ) : result.items.length === 0 ? (
         <p className="notice">{search || status ? "Nenhuma inscrição encontrada com esses filtros." : "Ainda não há inscrições ou convites."}</p>
       ) : (
@@ -61,8 +53,8 @@ export async function ApplicationList({ token, filters }: { token: string; filte
             <span>{result.pagination.total} registro(s) · Página {result.pagination.page} de {result.pagination.totalPages}</span>
             {result.pagination.totalPages > 1 && (
               <nav aria-label="Paginação">
-                {page > 1 && <Link href={"/candidaturas?" + query(page - 1)} scroll={false}>Anterior</Link>}
-                {page < result.pagination.totalPages && <Link href={"/candidaturas?" + query(page + 1)} scroll={false}>Próxima</Link>}
+                {page > 1 && <form action={changePage(page - 1)}><button>Anterior</button></form>}
+                {page < result.pagination.totalPages && <form action={changePage(page + 1)}><button>Próxima</button></form>}
               </nav>
             )}
           </footer>

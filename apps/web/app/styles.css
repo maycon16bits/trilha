@@ -65,7 +65,7 @@ input, select { min-width: 0; padding: 10px; border: 1px solid #c6d2c9; border-r
 .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 14px 0 0; }
 .filters label:first-child { flex: 1 1 210px; }
 .filters label:nth-child(2) { flex: 0 1 190px; min-width: 0; }
-.filters a { padding: 10px 0; }
+.filters button[name="clear"], .pagination button { padding: 10px 0; background: none; border: 0; text-decoration: underline; color: var(--green); }
 .table-wrap { overflow: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 th, td { padding: 12px; border-bottom: 1px solid var(--line); }

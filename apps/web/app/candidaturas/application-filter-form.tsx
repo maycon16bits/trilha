@@ -1,17 +1,30 @@
-import Form from "next/form";
-import Link from "next/link";
-import { statuses } from "./filters";
+import { statuses, type ApplicationFilters } from "./filters";
 
-export function ApplicationFilterForm({ search, status }: { search: string; status: string }) {
+type Props = {
+  search: string;
+  status: string;
+  run: (filters: ApplicationFilters) => void;
+  pending: boolean;
+};
+
+export function ApplicationFilterForm({ search, status, run, pending }: Props) {
+  function submit(form: FormData) {
+    const clear = form.has("clear");
+    run({
+      search: clear ? "" : String(form.get("search") ?? ""),
+      status: clear ? "" : String(form.get("status") ?? ""),
+      page: 1,
+    });
+  }
   return (
-    <Form action="/candidaturas" scroll={false} className="filters">
-      <label>Buscar por nome ou e-mail<input key={search} name="search" type="search" defaultValue={search} placeholder="Nome ou e-mail" /></label>
+    <form action={submit} className="filters">
+      <label>Buscar por nome ou e-mail<input key={search} name="search" type="search" maxLength={254} autoComplete="off" defaultValue={search} placeholder="Nome ou e-mail" /></label>
       <label>Status<select key={status} name="status" defaultValue={status}>
         <option value="">Todos os status</option>
         {Object.entries(statuses).map(([value, [label]]) => <option key={value} value={value}>{label}</option>)}
       </select></label>
-      <button className="primary">Filtrar</button>
-      {(search || status) && <Link href="/candidaturas" scroll={false}>Limpar</Link>}
-    </Form>
+      <button disabled={pending} className="primary">Filtrar</button>
+      {(search || status) && <button disabled={pending} name="clear" value="1">Limpar</button>}
+    </form>
   );
 }

@@ -1,3 +1,4 @@
+import { IsString, MaxLength } from "class-validator";
 import type { Request } from "express";
 import {
   Body,
@@ -44,6 +45,12 @@ function readQueryInteger(query: Request["query"], name: string): number | undef
   return Number(value);
 }
 
+class ApplicationSearchDto {
+  @IsString()
+  @MaxLength(254)
+  search!: string;
+}
+
 @Service({ transient: true })
 @JsonController("/student-applications")
 export class StudentApplicationsController {
@@ -61,11 +68,28 @@ export class StudentApplicationsController {
   @Authenticated(UserRole.COORDINATOR)
   @Header("Cache-Control", "no-store")
   list(@CurrentUser({ required: true }) user: AuthenticatedUser, @Req() request: Request) {
-    const { query } = request;
+    return this.getPage(user, request.query);
+  }
+
+  @Post("/search")
+  @HttpCode(200)
+  @Authenticated(UserRole.COORDINATOR)
+  @Header("Cache-Control", "no-store")
+  search(
+    @CurrentUser({ required: true }) user: AuthenticatedUser,
+    @Req() request: Request,
+    @Body({ required: true }) body: ApplicationSearchDto,
+  ) {
+    return this.getPage(user, request.query, body.search);
+  }
+
+  private getPage(user: AuthenticatedUser, query: Request["query"], search?: string) {
+    if (query.search !== undefined)
+      throw new BadRequestError("Envie a busca pelo corpo de POST /student-applications/search");
     return this.listApplications.execute({
       coordinatorId: user.id,
       status: readQueryString(query, "status") as StudentApplicationListStatus | undefined,
-      search: readQueryString(query, "search"),
+      search,
       page: readQueryInteger(query, "page"),
       limit: readQueryInteger(query, "limit"),
     });
