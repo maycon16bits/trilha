@@ -1,3 +1,4 @@
+import type { Request } from "express";
 import {
   Body,
   CurrentUser,
@@ -8,16 +9,20 @@ import {
   JsonController,
   Param,
   Post,
+  Req,
 } from "routing-controllers";
 import { Service } from "typedi";
 import {
   ApproveStudentApplicationUseCase,
+  ListStudentApplicationsUseCase,
+  type StudentApplicationListStatus,
   RejectStudentApplicationUseCase,
   RequestStudentApplicationCorrectionUseCase,
   ViewStudentApplicationUseCase,
   ViewStudentApplicationCorrectionUseCase,
   SubmitStudentApplicationCorrectionUseCase,
 } from "../../application/identity/Student";
+import { BadRequestError } from "../../domain/errors/bad-request.error";
 import { UserRole } from "../../domain/identity/enums";
 import type { RejectStudentApplicationDto } from "../dtos/reject-student-application.dto";
 import { Authenticated, type AuthenticatedUser } from "../middleware/authentication.middleware";
@@ -26,10 +31,24 @@ function correctionToken(authorization?: string): string {
   return /^Bearer ([^\s]+)$/i.exec(authorization ?? "")?.[1] ?? "";
 }
 
+function readQueryString(query: Request["query"], name: string): string | undefined {
+  const value = query[name];
+  if (value === undefined || typeof value === "string") return value;
+  throw new BadRequestError(`Informe apenas um valor para ${name}`);
+}
+
+function readQueryInteger(query: Request["query"], name: string): number | undefined {
+  const value = readQueryString(query, name);
+  if (value === undefined) return undefined;
+  if (!/^\d+$/.test(value)) throw new BadRequestError(`Informe um número inteiro para ${name}`);
+  return Number(value);
+}
+
 @Service({ transient: true })
 @JsonController("/student-applications")
 export class StudentApplicationsController {
   constructor(
+    private readonly listApplications: ListStudentApplicationsUseCase,
     private readonly viewApplication: ViewStudentApplicationUseCase,
     private readonly approveApplication: ApproveStudentApplicationUseCase,
     private readonly rejectApplication: RejectStudentApplicationUseCase,
@@ -37,6 +56,20 @@ export class StudentApplicationsController {
     private readonly viewCorrection: ViewStudentApplicationCorrectionUseCase,
     private readonly submitCorrection: SubmitStudentApplicationCorrectionUseCase,
   ) {}
+
+  @Get()
+  @Authenticated(UserRole.COORDINATOR)
+  @Header("Cache-Control", "no-store")
+  list(@CurrentUser({ required: true }) user: AuthenticatedUser, @Req() request: Request) {
+    const { query } = request;
+    return this.listApplications.execute({
+      coordinatorId: user.id,
+      status: readQueryString(query, "status") as StudentApplicationListStatus | undefined,
+      search: readQueryString(query, "search"),
+      page: readQueryInteger(query, "page"),
+      limit: readQueryInteger(query, "limit"),
+    });
+  }
 
   @Get("/:studentId")
   @Authenticated(UserRole.COORDINATOR)

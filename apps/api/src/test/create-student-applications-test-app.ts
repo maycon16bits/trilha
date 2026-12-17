@@ -2,6 +2,7 @@ import type { ServiceOptions } from "typedi";
 import { createApp } from "../app";
 import {
   ApproveStudentApplicationUseCase,
+  ListStudentApplicationsUseCase,
   RejectStudentApplicationUseCase,
   RequestStudentApplicationCorrectionUseCase,
   SubmitStudentApplicationCorrectionUseCase,
@@ -13,6 +14,7 @@ import type { AccessTokenVerifier } from "../http/middleware/authentication.midd
 
 const useCases = [
   ApproveStudentApplicationUseCase,
+  ListStudentApplicationsUseCase,
   RejectStudentApplicationUseCase,
   RequestStudentApplicationCorrectionUseCase,
   SubmitStudentApplicationCorrectionUseCase,
@@ -22,15 +24,17 @@ const useCases = [
 
 export function createStudentApplicationsTestApp({
   accessTokenVerifier,
+  prisma = { $queryRaw: jest.fn() },
   services,
 }: {
   accessTokenVerifier?: AccessTokenVerifier;
+  prisma?: Parameters<typeof createApp>[0]["prisma"];
   services: ServiceOptions[];
 }) {
   const unusedUseCases = useCases.filter((id) => !services.some((service) => service.id === id));
 
   return createApp({
-    prisma: { $queryRaw: jest.fn() },
+    prisma,
     accessTokenVerifier,
     controllers: [StudentApplicationsController],
     services: [...unusedUseCases.map((id) => ({ id, value: null })), ...services],
