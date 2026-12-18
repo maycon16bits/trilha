@@ -163,3 +163,45 @@ body:has(.drawer[open]) { overflow: hidden; }
 @media (max-width: 540px) {
   .decision-actions, .decision-form .drawer-actions { flex-direction: column; }
 }
+
+.student-layout { min-height: 100dvh; }
+.student-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px clamp(18px, 5vw, 64px);
+  border-bottom: 1px solid var(--line);
+  background: #fcfdf8;
+}
+.student-main { width: min(100%, 780px); margin: 0 auto; padding: 48px clamp(18px, 5vw, 40px); }
+.student-panel { padding: clamp(20px, 4vw, 32px); overflow-wrap: anywhere; }
+.student-status > h2 { margin: 14px 0 8px; font-size: clamp(22px, 4vw, 29px); }
+.student-status-details { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+.student-status-details h3 { margin: 0 0 8px; font-size: 16px; }
+.student-status-details p + h3 { margin-top: 20px; }
+.student-status-details p { white-space: pre-wrap; }
+.student-status-details ul { margin: 0; padding-left: 22px; }
+.student-panel-actions { display: flex; justify-content: flex-end; margin-top: 24px; }
+
+.registration-main { width: min(100%, 960px); margin: 0 auto; padding: 40px clamp(18px, 5vw, 48px) 56px; }
+.registration-form { padding: clamp(18px, 4vw, 32px); display: grid; gap: 28px; }
+.registration-form fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+.registration-form fieldset + fieldset { border-top: 1px solid var(--line); padding-top: 22px; }
+.registration-form legend { padding: 0; margin-bottom: 14px; font-size: 21px; font-weight: 750; letter-spacing: -.035em; }
+.registration-contact-note { margin-bottom: 18px; padding: 12px 14px; background: var(--paper); border-radius: 10px; }
+.registration-fields, .registration-password { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.registration-full, .registration-hint { grid-column: 1 / -1; }
+.registration-hint { margin-top: -9px; font-size: 13px; }
+.registration-check { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.registration-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--green); }
+.registration-form .notice { margin: 0; }
+.registration-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; border-top: 1px solid var(--line); padding-top: 22px; }
+.registration-footer p { flex: 1 1 220px; font-size: 14px; }
+.registration-login-link { display: inline-block; margin-top: 20px; font-weight: 650; }
+@media (max-width: 600px) {
+  .registration-main { padding-top: 26px; }
+  .registration-fields, .registration-password { grid-template-columns: minmax(0, 1fr); }
+  .registration-footer button { width: 100%; }
+}
+
+.invitation-form .drawer-actions a { align-self: center; padding: 10px 0; font-weight: 650; }
