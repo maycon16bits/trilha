@@ -82,6 +82,75 @@ function validStudentId(studentId: string) {
   return typeof studentId === "string" && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(studentId);
 }
 
+export type InvitationDetailsData = {
+  invitationId: string;
+  email: string;
+  phone: string;
+  status: "AWAITING_SUBMISSION" | "USED" | "REVOKED" | "EXPIRED";
+  createdAt: string;
+  expiresAt: string;
+  linkStatus: "AVAILABLE" | "UNRECOVERABLE" | "CLOSED";
+  token: string | null;
+};
+
+type InvitationLinkData = { token: string; expiresAt: string };
+
+function validInvitationLink(data: { token?: unknown; expiresAt?: unknown } | null): data is InvitationLinkData {
+  return !!data && typeof data.token === "string" && data.token.length > 0 &&
+    typeof data.expiresAt === "string" && Number.isFinite(Date.parse(data.expiresAt));
+}
+
+export async function getInvitation(invitationId: string): Promise<{ data?: InvitationDetailsData; error?: string }> {
+  if (!validStudentId(invitationId)) return { error: "Identificador de convite inválido." };
+
+  const response = await coordinatorRequest("/invitations/" + invitationId);
+  if (response?.status === 403) return { error: "Sua conta não tem permissão para consultar convites." };
+  if (response?.status === 404) return { error: "Convite não encontrado." };
+
+  const data: InvitationDetailsData | null = response?.ok ? await response.json().catch(() => null) : null;
+  if (
+    !data || data.invitationId !== invitationId ||
+    typeof data.email !== "string" || typeof data.phone !== "string" ||
+    typeof data.createdAt !== "string" || typeof data.expiresAt !== "string" ||
+    !Number.isFinite(Date.parse(data.createdAt)) || !Number.isFinite(Date.parse(data.expiresAt)) ||
+    !["AWAITING_SUBMISSION", "USED", "REVOKED", "EXPIRED"].includes(data.status) ||
+    !["AVAILABLE", "UNRECOVERABLE", "CLOSED"].includes(data.linkStatus)
+  ) return { error: "Não foi possível carregar os detalhes do convite." };
+
+  const available = data.status === "AWAITING_SUBMISSION" && data.linkStatus === "AVAILABLE";
+  if (available && !validInvitationLink(data)) return { error: "Não foi possível recuperar o link do convite." };
+
+  // O token só é enviado ao navegador da coordenação quando a API confirma que o convite está aberto.
+  return { data: {
+    invitationId: data.invitationId,
+    email: data.email,
+    phone: data.phone,
+    status: data.status,
+    createdAt: data.createdAt,
+    expiresAt: data.expiresAt,
+    linkStatus: data.linkStatus,
+    token: available ? data.token : null,
+  } };
+}
+
+export async function reissueInvitation(invitationId: string): Promise<{
+  invitation?: InvitationLinkData;
+  error?: string;
+  refresh?: boolean;
+}> {
+  if (!validStudentId(invitationId)) return { error: "Identificador de convite inválido." };
+  const response = await coordinatorRequest("/invitations/" + invitationId + "/reissue", { method: "POST" });
+  if (response?.status === 403) return { error: "Sua conta não tem permissão para reemitir convites." };
+  if (response?.status === 404 || response?.status === 409 || response?.status === 410) {
+    return { error: "O convite não pode mais ser reemitido. Confira a situação atual na lista.", refresh: true };
+  }
+  const data: Partial<InvitationLinkData> | null = response?.ok ? await response.json().catch(() => null) : null;
+  if (!validInvitationLink(data)) {
+    return { error: "Não foi possível confirmar a reemissão. Consulte a lista antes de tentar novamente.", refresh: true };
+  }
+  return { invitation: { token: data.token, expiresAt: data.expiresAt }, refresh: true };
+}
+
 export async function getApplication(studentId: string) {
   if (!validStudentId(studentId)) {
     return { error: "Identificador de candidatura inválido." };

@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState } from "react";
+import { useActionState, useTransition } from "react";
 import { ApplicationDetails } from "./application-details";
 import { ApplicationFilterForm } from "./application-filter-form";
 import { statuses, type ApplicationFilters } from "./filters";
@@ -16,9 +16,10 @@ export function ApplicationList({ initial }: { initial: ListState }) {
     (_previous: ListState, input: ApplicationFilters) => searchApplications(input),
     initial,
   );
+  const [refreshing, startRefresh] = useTransition();
   const { page, search, status } = filters;
   function refresh() {
-    startTransition(() => run(filters));
+    startRefresh(() => run(filters));
   }
 
   function changePage(target: number) {
@@ -34,7 +35,7 @@ export function ApplicationList({ initial }: { initial: ListState }) {
         </div>
         <ApplicationFilterForm search={search} status={status} run={run} pending={pending} />
       </div>
-      {pending ? (
+      {pending && !refreshing ? (
         <p className="notice" role="status">Carregando inscrições e convites…</p>
       ) : !result ? (
         <form className="notice error" role="alert" action={changePage(page)}>Não foi possível carregar as candidaturas. <button>Tentar novamente</button></form>
@@ -42,7 +43,7 @@ export function ApplicationList({ initial }: { initial: ListState }) {
         <p className="notice">{search || status ? "Nenhuma inscrição encontrada com esses filtros." : "Ainda não há inscrições ou convites."}</p>
       ) : (
         <>
-          <div className="table-wrap">
+          <div className="table-wrap" aria-busy={refreshing}>
             <table>
               <thead><tr><th scope="col">Candidato</th><th scope="col">Status</th><th scope="col">Envio ou convite</th><th scope="col">Ação</th></tr></thead>
               <tbody>{result.items.map(item => {

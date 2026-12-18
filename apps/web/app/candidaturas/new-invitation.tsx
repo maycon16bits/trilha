@@ -1,6 +1,7 @@
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useState } from "react";
 import { createInvitation } from "./actions";
 import { Drawer } from "./drawer";
+import { InvitationLink } from "./invitation-link";
 
 type Props = { disabled: boolean; onCreated: () => void };
 
@@ -33,7 +34,11 @@ function InvitationForm({ onClose, onCreated }: { onClose: () => void; onCreated
   return (
     <Drawer title={result?.invitation ? "Convite criado" : "Novo convite"} busy={pending} onClose={close}>
       {result?.invitation ? (
-        <InvitationLink invitation={result.invitation} onClose={close} />
+        <section className="panel invitation-form">
+          <h3>{result.invitation.email}</h3>
+          <p>{result.invitation.phone}</p>
+          <InvitationLink invitation={result.invitation} onClose={close} />
+        </section>
       ) : (
         <form action={submit} className="panel invitation-form">
           <h3>Dados do aluno</h3>
@@ -80,50 +85,5 @@ function InvitationForm({ onClose, onCreated }: { onClose: () => void; onCreated
         </form>
       )}
     </Drawer>
-  );
-}
-
-type Invitation = NonNullable<Awaited<ReturnType<typeof createInvitation>>["invitation"]>;
-
-function InvitationLink({ invitation, onClose }: { invitation: Invitation; onClose: () => void }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [message, setMessage] = useState("");
-  const link = window.location.origin + "/convite#token=" + encodeURIComponent(invitation.token);
-  const expiration = new Date(invitation.expiresAt).toLocaleString("pt-BR", {
-    dateStyle: "short",
-    timeStyle: "short",
-    timeZone: "America/Recife",
-  });
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(link);
-      setMessage("Link copiado.");
-    } catch {
-      input.current?.select();
-      setMessage("Link selecionado. Use a opção de copiar do seu dispositivo.");
-    }
-  }
-
-  return (
-    <section className="panel invitation-form">
-      <h3>{invitation.email}</h3>
-      <p>{invitation.phone}</p>
-      <p>Convite de uso único, válido até {expiration} (horário de Recife).</p>
-      <label>
-        Link de convite
-        <input ref={input} readOnly value={link} onFocus={(event) => event.target.select()} />
-      </label>
-      <p>Copie o link antes de fechar. Ele só fica disponível nesta tela.</p>
-      <div className="drawer-actions">
-        <button type="button" onClick={onClose}>
-          Concluir
-        </button>
-        <button type="button" className="primary" onClick={copy}>
-          Copiar link
-        </button>
-      </div>
-      {message && <p role="status">{message}</p>}
-    </section>
   );
 }

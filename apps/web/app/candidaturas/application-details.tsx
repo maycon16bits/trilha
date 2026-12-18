@@ -3,6 +3,7 @@ import { getApplication, type ApplicationData } from "./actions";
 import { DecisionDrawer } from "./decision-drawer";
 import { correctionFields, type Decision } from "./decision";
 import { Drawer } from "./drawer";
+import { InvitationDetails } from "./invitation-details";
 import { statuses } from "./filters";
 import type { ApplicationItem } from "./search";
 
@@ -24,6 +25,14 @@ const birthDate = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" });
 type DetailsRequest = ReturnType<typeof getApplication>;
 
 export function ApplicationDetails({ item, onChanged }: { item: ApplicationItem; onChanged: () => void }) {
+  if (!item.studentId && item.invitationId) {
+    return <InvitationDetails invitationId={item.invitationId} email={item.email} onChanged={onChanged} />;
+  }
+
+  return <StudentApplicationDetails item={item} onChanged={onChanged} />;
+}
+
+function StudentApplicationDetails({ item, onChanged }: { item: ApplicationItem; onChanged: () => void }) {
   const [selection, setSelection] = useState<{ request: DetailsRequest | null } | null>(null);
   const [review, setReview] = useState<{ decision: Decision; data: ApplicationData } | null>(null);
 
