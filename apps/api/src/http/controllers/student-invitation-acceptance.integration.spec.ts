@@ -1,4 +1,9 @@
-import { CreateStudentInvitationUseCase, AcceptStudentInvitationUseCase } from "../../application/identity/Student";
+import {
+  CreateStudentInvitationUseCase,
+  AcceptStudentInvitationUseCase,
+  ViewStudentInvitationUseCase,
+  ReissueStudentInvitationUseCase,
+} from "../../application/identity/Student";
 import { InvitationsController } from "./invitations.controller";
 import request from "supertest";
 import { createApp } from "../../app";
@@ -43,6 +48,8 @@ describe("POST /invitations/accept", () => {
       prisma,
       controllers: [InvitationsController],
       services: [
+        { id: ViewStudentInvitationUseCase, value: null },
+        { id: ReissueStudentInvitationUseCase, value: null },
         {
           id: AcceptStudentInvitationUseCase,
           value: new AcceptStudentInvitationUseCase(

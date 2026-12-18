@@ -5,7 +5,8 @@ import type { Invitation } from "../../../domain/identity/entities/invitation.en
 import type { InvitationRepository } from "../../../domain/identity/repositories/invitation.repository";
 import { UserRole } from "../../../domain/identity/enums";
 import type { Email } from "../../../domain/identity/value-objects";
-import { Prisma } from "../../../generated/prisma/client";
+import type { UniqueEntityId } from "../../../domain/shared/unique-entity-id";
+import { Prisma, type PrismaClient } from "../../../generated/prisma/client";
 import { invitationFromRow, invitationToRow } from "../mappers/invitation.mapper";
 
 @Service()
@@ -17,8 +18,22 @@ export class PrismaInvitationRepository implements InvitationRepository {
         Prisma.TransactionClient["invitation"],
         "findMany" | "findUnique" | "findFirst" | "create" | "updateMany"
       >;
-    },
+    } & Partial<Pick<PrismaClient, "$transaction">>,
   ) {}
+
+  async findById(id: UniqueEntityId): Promise<Invitation | null> {
+    const row = await this.prisma.invitation.findUnique({ where: { id: id.toString() } });
+    return row === null ? null : invitationFromRow(row);
+  }
+
+  async replace(previous: Invitation, replacement: Invitation): Promise<void> {
+    if (!this.prisma.$transaction) throw new Error("Invitation replacement requires a transaction");
+    await this.prisma.$transaction(async (transaction) => {
+      const repository = new PrismaInvitationRepository(transaction);
+      await repository.save(previous);
+      await repository.add(replacement);
+    });
+  }
 
   async findStudentInvitations(): Promise<Invitation[]> {
     const rows = await this.prisma.invitation.findMany({ where: { role: UserRole.STUDENT } });
@@ -53,6 +68,7 @@ export class PrismaInvitationRepository implements InvitationRepository {
 
   async save(invitation: Invitation): Promise<void> {
     const usedAt = invitation.usedAt;
+    const closedAt = usedAt ?? invitation.revokedAt;
     let count: number;
     try {
       ({ count } = await this.prisma.invitation.updateMany({
@@ -60,10 +76,11 @@ export class PrismaInvitationRepository implements InvitationRepository {
           id: invitation.id.toString(),
           usedAt: null,
           revokedAt: null,
-          ...(usedAt && { expiresAt: { gt: usedAt } }),
+          ...(closedAt && { expiresAt: { gt: closedAt } }),
         },
         data: {
           usedAt,
+          encryptedToken: invitation.encryptedToken,
           revokedAt: invitation.revokedAt,
           userId: invitation.userId?.toString() ?? null,
         },

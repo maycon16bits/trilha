@@ -214,3 +214,28 @@ describe("InMemoryInvitationRepository", () => {
     expect((await repository.findStudentInvitations()).map((item) => item.toJSON())).toEqual([invitation.toJSON()]);
   });
 });
+
+describe("InMemoryInvitationRepository replacement", () => {
+  it("finds by id and atomically revokes and replaces", async () => {
+    const repository = new InMemoryInvitationRepository();
+    const old = makeInvitation();
+    const replacement = makeInvitation(email, otherHash);
+    await repository.add(old);
+    expect((await repository.findById(old.id))?.tokenHash).toBe(tokenHash);
+    old.revoke(now);
+    await repository.replace(old, replacement);
+    expect((await repository.findById(old.id))?.revokedAt).toEqual(now);
+    expect((await repository.findOpenByEmail(email, now))?.id).toEqual(replacement.id);
+    expect(await repository.findById(new UniqueEntityId())).toBeNull();
+  });
+  it("rolls back the revocation when replacement conflicts", async () => {
+    const repository = new InMemoryInvitationRepository();
+    const old = makeInvitation();
+    await repository.add(old);
+    old.revoke(now);
+    await expect(repository.replace(old, makeInvitation())).rejects.toMatchObject({
+      code: "INVITATION_ALREADY_EXISTS",
+    });
+    expect((await repository.findById(old.id))?.revokedAt).toBeNull();
+  });
+});

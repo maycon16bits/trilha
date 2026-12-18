@@ -1,4 +1,9 @@
-import { CreateStudentInvitationUseCase, AcceptStudentInvitationUseCase } from "../../application/identity/Student";
+import {
+  CreateStudentInvitationUseCase,
+  AcceptStudentInvitationUseCase,
+  ViewStudentInvitationUseCase,
+  ReissueStudentInvitationUseCase,
+} from "../../application/identity/Student";
 import { InvitationsController } from "./invitations.controller";
 import { randomBytes } from "node:crypto";
 import request from "supertest";
@@ -15,6 +20,8 @@ describe("POST /invitations", () => {
     accessTokenVerifier: tokens,
     controllers: [InvitationsController],
     services: [
+      { id: ViewStudentInvitationUseCase, value: null },
+      { id: ReissueStudentInvitationUseCase, value: null },
       { id: CreateStudentInvitationUseCase, value: { execute } },
       { id: AcceptStudentInvitationUseCase, value: null },
     ],

@@ -8,6 +8,7 @@ export function invitationToRow(invitation: Invitation): InvitationRow {
   return {
     ...invitation.toJSON(),
     tokenHash: invitation.tokenHash,
+    encryptedToken: invitation.encryptedToken,
     createdAt: invitation.createdAt,
     expiresAt: invitation.expiresAt,
     usedAt: invitation.usedAt,

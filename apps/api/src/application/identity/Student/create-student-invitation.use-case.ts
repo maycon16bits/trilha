@@ -3,18 +3,21 @@ import {
   USER_REPOSITORY,
   STAFF_PROFILE_REPOSITORY,
   INVITATION_REPOSITORY,
+  INVITATION_TOKEN_CIPHER,
   CRYPTO_SERVICE,
   STUDENT_APPLICATION_VALIDITY,
   SEVEN_DAYS_IN_MS,
 } from "../../tokens";
 import { ConflictError } from "../../../domain/errors/conflict.error";
 import { UnauthorizedError } from "../../../domain/errors/unauthorized.error";
-import { StaffProfile, User } from "../../../domain/identity/entities";
+import { StaffProfile } from "../../../domain/identity/entities";
 import { Invitation } from "../../../domain/identity/entities/invitation.entity";
 import { UserRole, UserStatus } from "../../../domain/identity/enums";
 import { InvitationRepository, StaffProfileRepository, UserRepository } from "../../../domain/identity/repositories";
 import { Email, Phone } from "../../../domain/identity/value-objects";
 import { UniqueEntityId } from "../../../domain/shared/unique-entity-id";
+
+import type { InvitationTokenCipher } from "./invitation-token-cipher";
 
 interface CreateStudentInvitationInput {
   coordinatorId: string;
@@ -34,6 +37,7 @@ export class CreateStudentInvitationUseCase {
     @Inject(STAFF_PROFILE_REPOSITORY) private readonly staffProfiles: Pick<StaffProfileRepository, "findById">,
     @Inject(INVITATION_REPOSITORY) private readonly invitations: InvitationRepository,
     @Inject(CRYPTO_SERVICE) private readonly tokens: InvitationTokenService,
+    @Inject(INVITATION_TOKEN_CIPHER) private readonly cipher: InvitationTokenCipher,
     @Inject(STUDENT_APPLICATION_VALIDITY) private readonly validityInMs = SEVEN_DAYS_IN_MS,
   ) {}
 
@@ -54,16 +58,19 @@ export class CreateStudentInvitationUseCase {
     }
 
     const token = this.tokens.generateToken();
+    const id = new UniqueEntityId();
     const invitation = Invitation.create(
       {
         role: UserRole.STUDENT,
         email,
         phone,
         tokenHash: this.tokens.hashToken(token),
+        encryptedToken: this.cipher.encrypt(token, id.toString()),
         invitedBy: staffProfile.id,
         expiresAt: new Date(now.getTime() + this.validityInMs),
       },
       now,
+      id,
     );
 
     await this.invitations.add(invitation);

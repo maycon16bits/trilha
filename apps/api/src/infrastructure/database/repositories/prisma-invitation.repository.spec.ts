@@ -16,6 +16,7 @@ const row: InvitationRow = {
   email: "ana@example.com",
   phone: "81999999999",
   tokenHash: "a".repeat(64),
+  encryptedToken: null,
   invitedBy: "0c8f9a61-d62e-4a28-b4b3-3bfbb8945195",
   createdAt,
   expiresAt,
@@ -58,6 +59,44 @@ describe("PrismaInvitationRepository", () => {
       },
       createdAt,
       new UniqueEntityId("6fd46041-b6ea-4939-a894-de885febe55b"),
+    );
+  });
+
+  it("finds by id and restores the encrypted envelope", async () => {
+    prisma.invitation.findUnique.mockResolvedValue({ ...row, encryptedToken: "encrypted" });
+    expect((await repository.findById(invitation.id))?.encryptedToken).toBe("encrypted");
+    expect(prisma.invitation.findUnique).toHaveBeenCalledWith({ where: { id: row.id } });
+    prisma.invitation.findUnique.mockResolvedValue(null);
+    expect(await repository.findById(invitation.id)).toBeNull();
+  });
+
+  it("revokes and creates through the same transaction", async () => {
+    const replacement = Invitation.create(
+      {
+        role: invitation.role,
+        email: invitation.email,
+        phone: invitation.phone,
+        invitedBy: invitation.invitedBy,
+        tokenHash: "b".repeat(64),
+        expiresAt,
+      },
+      now,
+    );
+    const transaction = jest.fn(async (work: (tx: typeof prisma) => Promise<void>) => work(prisma));
+    const transactional = new PrismaInvitationRepository({ ...prisma, $transaction: transaction as never });
+    invitation.revoke(now);
+    prisma.invitation.updateMany.mockResolvedValue({ count: 1 });
+    await transactional.replace(invitation, replacement);
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.invitation.updateMany).toHaveBeenCalledWith({
+      where: { id: row.id, usedAt: null, revokedAt: null, expiresAt: { gt: now } },
+      data: { usedAt: null, revokedAt: now, encryptedToken: null, userId: null },
+    });
+    expect(prisma.invitation.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ id: replacement.id.toString(), tokenHash: replacement.tokenHash }),
+    });
+    expect(prisma.invitation.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+      prisma.invitation.create.mock.invocationCallOrder[0]!,
     );
   });
 
@@ -195,7 +234,7 @@ describe("PrismaInvitationRepository", () => {
       expect(prisma.invitation.updateMany).toHaveBeenCalledTimes(1);
       expect(prisma.invitation.updateMany).toHaveBeenCalledWith({
         where: { id: row.id, usedAt: null, revokedAt: null, expiresAt: { gt: now } },
-        data: { usedAt: now, revokedAt: null, userId: userId.toString() },
+        data: { usedAt: now, encryptedToken: null, revokedAt: null, userId: userId.toString() },
       });
     });
 

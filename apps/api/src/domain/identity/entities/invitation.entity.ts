@@ -11,7 +11,8 @@ export interface InvitationProps {
   role: UserRole;
   email: Email;
   phone: Phone;
-  tokenHash: string; // só o hash; o token puro nunca entra na entidade
+  tokenHash: string; // o token puro nunca entra na entidade
+  encryptedToken?: string | null;
   invitedBy: UniqueEntityId;
   expiresAt: Date;
   usedAt: Date | null;
@@ -25,6 +26,7 @@ export interface CreateInvitationInput {
   email: Email;
   phone: Phone;
   tokenHash: string;
+  encryptedToken?: string | null;
   invitedBy: UniqueEntityId;
   expiresAt: Date;
 }
@@ -54,6 +56,7 @@ export class Invitation extends BaseEntity<InvitationProps> {
         email: input.email,
         phone: input.phone,
         tokenHash: input.tokenHash,
+        encryptedToken: input.encryptedToken ?? null,
         invitedBy: input.invitedBy,
         expiresAt: new Date(input.expiresAt),
         usedAt: null,
@@ -92,6 +95,10 @@ export class Invitation extends BaseEntity<InvitationProps> {
 
   get tokenHash(): string {
     return this.props.tokenHash;
+  }
+
+  get encryptedToken(): string | null {
+    return this.props.encryptedToken ?? null;
   }
 
   get invitedBy(): UniqueEntityId {
@@ -135,6 +142,7 @@ export class Invitation extends BaseEntity<InvitationProps> {
     this.assertOpen(now);
 
     this.props.usedAt = new Date(now);
+    this.props.encryptedToken = null;
     this.props.userId = userId;
   }
 
@@ -142,6 +150,7 @@ export class Invitation extends BaseEntity<InvitationProps> {
     this.assertOpen(now);
 
     this.props.revokedAt = new Date(now);
+    this.props.encryptedToken = null;
   }
 
   toJSON() {

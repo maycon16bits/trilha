@@ -1,18 +1,24 @@
-import { Body, CurrentUser, Header, HttpCode, JsonController, Post } from "routing-controllers";
+import { Body, CurrentUser, Get, Header, HttpCode, JsonController, Param, Post } from "routing-controllers";
 import { Service } from "typedi";
-import { AcceptStudentInvitationUseCase } from "../../application/identity/Student";
+import {
+  AcceptStudentInvitationUseCase,
+  ViewStudentInvitationUseCase,
+  ReissueStudentInvitationUseCase,
+} from "../../application/identity/Student";
 import { CreateStudentInvitationUseCase } from "../../application/identity/Student/create-student-invitation.use-case";
 import { UserRole } from "../../domain/identity/enums";
 import { Authenticated, type AuthenticatedUser } from "../middleware/authentication.middleware";
 import { AcceptStudentInvitationDto } from "../dtos/accept-student-invitation.dto";
 import { CreateStudentInvitationDto } from "../dtos/create-student-invitation.dto";
 
-@Service()
+@Service({ transient: true })
 @JsonController("/invitations")
 export class InvitationsController {
   constructor(
     private readonly createInvitation: CreateStudentInvitationUseCase,
     private readonly acceptInvitation: AcceptStudentInvitationUseCase,
+    private readonly viewInvitation: ViewStudentInvitationUseCase,
+    private readonly reissueInvitation: ReissueStudentInvitationUseCase,
   ) {}
 
   @Post()
@@ -24,6 +30,21 @@ export class InvitationsController {
     @Body({ required: true }) body: CreateStudentInvitationDto,
   ) {
     return this.createInvitation.execute({ coordinatorId: user.id, email: body.email, phone: body.phone });
+  }
+
+  @Get("/:invitationId")
+  @Authenticated(UserRole.COORDINATOR)
+  @Header("Cache-Control", "no-store")
+  view(@CurrentUser({ required: true }) user: AuthenticatedUser, @Param("invitationId") invitationId: string) {
+    return this.viewInvitation.execute({ coordinatorId: user.id, invitationId });
+  }
+
+  @Post("/:invitationId/reissue")
+  @Authenticated(UserRole.COORDINATOR)
+  @HttpCode(201)
+  @Header("Cache-Control", "no-store")
+  reissue(@CurrentUser({ required: true }) user: AuthenticatedUser, @Param("invitationId") invitationId: string) {
+    return this.reissueInvitation.execute({ coordinatorId: user.id, invitationId });
   }
 
   @Post("/accept")

@@ -31,7 +31,8 @@ async function setup(role = UserRole.COORDINATOR) {
     generateToken: jest.fn(() => TOKEN),
     hashToken: jest.fn(() => TOKEN_HASH),
   };
-  const useCase = new CreateStudentInvitationUseCase(users, staffProfiles, invitations, tokens);
+  const cipher = { encrypt: jest.fn(() => "encrypted-token"), decrypt: jest.fn() };
+  const useCase = new CreateStudentInvitationUseCase(users, staffProfiles, invitations, tokens, cipher);
   const input = { coordinatorId: coordinator.id.toString(), email: " ALUNO@EXEMPLO.COM ", phone: "(81) 98888-8888" };
 
   return { input, useCase, invitations, tokens };
@@ -53,6 +54,7 @@ describe("CreateStudentInvitationUseCase", () => {
     const stored = await invitations.findByTokenHash(TOKEN_HASH);
 
     expect(tokens.hashToken).toHaveBeenCalledWith(TOKEN);
+    expect(stored?.encryptedToken).toBe("encrypted-token");
     expect(stored?.toJSON()).toMatchObject({
       id: result.invitationId,
       role: UserRole.STUDENT,

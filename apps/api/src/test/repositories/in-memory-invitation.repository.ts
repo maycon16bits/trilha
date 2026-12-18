@@ -2,6 +2,7 @@ import { ConflictError } from "../../domain/errors/conflict.error";
 import { Invitation } from "../../domain/identity/entities/invitation.entity";
 import { InvitationStatus, UserRole } from "../../domain/identity/enums";
 import type { InvitationRepository } from "../../domain/identity/repositories/invitation.repository";
+import type { UniqueEntityId } from "../../domain/shared/unique-entity-id";
 import type { Email } from "../../domain/identity/value-objects";
 
 function copy(invitation: Invitation, state = invitation): Invitation {
@@ -11,6 +12,7 @@ function copy(invitation: Invitation, state = invitation): Invitation {
       email: invitation.email,
       phone: invitation.phone,
       tokenHash: invitation.tokenHash,
+      encryptedToken: state.encryptedToken,
       invitedBy: invitation.invitedBy,
       expiresAt: invitation.expiresAt,
       usedAt: state.usedAt,
@@ -24,6 +26,23 @@ function copy(invitation: Invitation, state = invitation): Invitation {
 
 export class InMemoryInvitationRepository implements InvitationRepository {
   private readonly invitations = new Map<string, Invitation>();
+
+  async findById(id: UniqueEntityId): Promise<Invitation | null> {
+    const invitation = this.invitations.get(id.toString());
+    return invitation ? copy(invitation) : null;
+  }
+
+  async replace(previous: Invitation, replacement: Invitation): Promise<void> {
+    const snapshot = new Map(this.invitations);
+    try {
+      this.update(previous);
+      this.insert(replacement);
+    } catch (error) {
+      this.invitations.clear();
+      for (const [id, invitation] of snapshot) this.invitations.set(id, invitation);
+      throw error;
+    }
+  }
 
   async findStudentInvitations(): Promise<Invitation[]> {
     return [...this.invitations.values()]
@@ -44,6 +63,10 @@ export class InMemoryInvitationRepository implements InvitationRepository {
   }
 
   async add(invitation: Invitation): Promise<void> {
+    this.insert(invitation);
+  }
+
+  private insert(invitation: Invitation): void {
     const id = invitation.id.toString();
     const existing = [...this.invitations.values()];
     if (
@@ -75,9 +98,18 @@ export class InMemoryInvitationRepository implements InvitationRepository {
   }
 
   async save(invitation: Invitation): Promise<void> {
+    this.update(invitation);
+  }
+
+  private update(invitation: Invitation): void {
     const id = invitation.id.toString();
     const stored = this.invitations.get(id);
-    if (!stored || stored.usedAt || stored.revokedAt) {
+    if (
+      !stored ||
+      stored.usedAt ||
+      stored.revokedAt ||
+      stored.expiresAt <= (invitation.usedAt ?? invitation.revokedAt ?? new Date(0))
+    ) {
       throw new ConflictError("Invitation is unavailable for update", "INVITATION_UPDATE_CONFLICT");
     }
     const userId = invitation.userId;
