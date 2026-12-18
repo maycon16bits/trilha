@@ -201,6 +201,7 @@ model StudentApplicationCorrection {
   studentId     String   @map("student_id") @db.Uuid
   coordinatorId String   @map("coordinator_id") @db.Uuid
   fields        String[]
+  reason        String?
   tokenHash     String   @unique @map("token_hash")
   createdAt     DateTime @map("created_at") @db.Timestamptz(3)
   expiresAt     DateTime @map("expires_at") @db.Timestamptz(3)
