@@ -13,6 +13,7 @@ function setup() {
   const create = jest.fn().mockResolvedValue({});
   const claim = jest.fn().mockResolvedValue({ count: 1 });
   const findUnique = jest.fn();
+  const findFirst = jest.fn();
   const findMany = jest.fn();
   const updateContact = jest.fn();
   const updateUser = jest.fn();
@@ -27,13 +28,18 @@ function setup() {
   );
   const repository = new PrismaStudentApplicationCorrectionRepository({
     $transaction: $transaction as unknown as PrismaClient["$transaction"],
-    studentApplicationCorrection: { findUnique, findMany } as unknown as PrismaClient["studentApplicationCorrection"],
+    studentApplicationCorrection: {
+      findUnique,
+      findFirst,
+      findMany,
+    } as unknown as PrismaClient["studentApplicationCorrection"],
   });
   const request: StudentApplicationCorrectionRequest = {
     id: new UniqueEntityId(),
     studentId: new UniqueEntityId(),
     coordinatorId: new UniqueEntityId(),
     fields: ["schoolName", "emergencyContact.phone"],
+    reason: "Confira os dados informados.",
     tokenHash: "token-hash",
     createdAt: new Date("2026-12-09T12:00:00Z"),
     expiresAt: new Date("2026-12-16T12:00:00Z"),
@@ -64,6 +70,7 @@ function setup() {
     create,
     claim,
     findUnique,
+    findFirst,
     findMany,
     updateContact,
     updateUser,
@@ -87,6 +94,7 @@ describe("PrismaStudentApplicationCorrectionRepository", () => {
         studentId: request.studentId.toString(),
         coordinatorId: request.coordinatorId.toString(),
         fields: ["schoolName", "emergencyContact.phone"],
+        reason: request.reason,
         tokenHash: request.tokenHash,
         createdAt: request.createdAt,
         expiresAt: request.expiresAt,
@@ -179,6 +187,22 @@ describe("PrismaStudentApplicationCorrectionRepository", () => {
     updateContact.mockRejectedValue(error);
     await expect(repository.complete(input)).rejects.toBe(error);
     expect(updateUser).not.toHaveBeenCalled();
+  });
+
+  it("selects only the latest correction details for the specified student", async () => {
+    const { repository, request, findFirst } = setup();
+    const studentId = request.studentId.toString();
+    const { fields, reason, createdAt, expiresAt } = request;
+    const details = { fields, reason, createdAt, expiresAt, completedAt: null };
+    findFirst.mockResolvedValueOnce(details).mockResolvedValueOnce(null);
+
+    await expect(repository.findLatestByStudentId(studentId)).resolves.toEqual(details);
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { studentId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: { fields: true, reason: true, createdAt: true, expiresAt: true, completedAt: true },
+    });
+    await expect(repository.findLatestByStudentId(studentId)).resolves.toBeNull();
   });
 
   it("queries the latest correction summary for each requested student", async () => {

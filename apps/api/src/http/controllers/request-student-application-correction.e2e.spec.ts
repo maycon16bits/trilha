@@ -16,6 +16,7 @@ import { InMemoryUserRepository } from "../../test/repositories/in-memory-user.r
 describe("POST /student-applications/:studentId/request-correction", () => {
   const now = new Date("2026-12-08T12:00:00Z");
   const fields = ["schoolName", "emergencyContact.phone"];
+  const reason = "Confira a escola e o telefone.";
   const crypto = new CryptoService();
   const saveCorrection = jest.fn(async (correction: StudentApplicationCorrectionRequest) => {
     const student = await students.findById(correction.studentId);
@@ -95,7 +96,7 @@ describe("POST /student-applications/:studentId/request-correction", () => {
     const response = await request(app)
       .post(route)
       .set("Authorization", bearer(coordinator))
-      .send({ fields })
+      .send({ fields, reason })
       .expect(201)
       .expect("Cache-Control", "no-store");
 
@@ -111,6 +112,7 @@ describe("POST /student-applications/:studentId/request-correction", () => {
         coordinatorId: coordinator.id,
         studentId: applicant.id,
         fields,
+        reason,
         tokenHash: crypto.hashToken(response.body.token),
       }),
     );
@@ -118,19 +120,19 @@ describe("POST /student-applications/:studentId/request-correction", () => {
   });
 
   it("returns 401 when the JWT is missing", async () => {
-    await request(app).post(route).send({ fields }).expect(401);
+    await request(app).post(route).send({ fields, reason }).expect(401);
     expect(saveCorrection).not.toHaveBeenCalled();
   });
 
   it("returns 403 for a student", async () => {
-    await request(app).post(route).set("Authorization", bearer(applicant)).send({ fields }).expect(403);
+    await request(app).post(route).set("Authorization", bearer(applicant)).send({ fields, reason }).expect(403);
     expect(saveCorrection).not.toHaveBeenCalled();
   });
 
   it("returns 401 for an inactive coordinator", async () => {
     coordinator.deactivate(now);
     await users.save(coordinator);
-    await request(app).post(route).set("Authorization", bearer(coordinator)).send({ fields }).expect(401);
+    await request(app).post(route).set("Authorization", bearer(coordinator)).send({ fields, reason }).expect(401);
     expect(saveCorrection).not.toHaveBeenCalled();
   });
 
@@ -138,7 +140,7 @@ describe("POST /student-applications/:studentId/request-correction", () => {
     await request(app)
       .post(`/student-applications/${randomUUID()}/request-correction`)
       .set("Authorization", bearer(coordinator))
-      .send({ fields })
+      .send({ fields, reason })
       .expect(404);
   });
 
@@ -146,21 +148,24 @@ describe("POST /student-applications/:studentId/request-correction", () => {
     await request(app)
       .post("/student-applications/invalid-id/request-correction")
       .set("Authorization", bearer(coordinator))
-      .send({ fields })
+      .send({ fields, reason })
       .expect(400);
   });
 
-  it.each([{}, { fields: [] }, { fields: ["schoolName", "email"] }])(
-    "returns 400 for invalid input %j",
-    async (body) => {
-      await request(app).post(route).set("Authorization", bearer(coordinator)).send(body).expect(400);
-      expect(saveCorrection).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    {},
+    { fields },
+    { fields, reason: "  " },
+    { fields: [], reason },
+    { fields: ["schoolName", "email"], reason },
+  ])("returns 400 for invalid input %j", async (body) => {
+    await request(app).post(route).set("Authorization", bearer(coordinator)).send(body).expect(400);
+    expect(saveCorrection).not.toHaveBeenCalled();
+  });
 
   it("returns 409 when the application already has an open correction request", async () => {
-    await request(app).post(route).set("Authorization", bearer(coordinator)).send({ fields }).expect(201);
-    await request(app).post(route).set("Authorization", bearer(coordinator)).send({ fields }).expect(409);
+    await request(app).post(route).set("Authorization", bearer(coordinator)).send({ fields, reason }).expect(201);
+    await request(app).post(route).set("Authorization", bearer(coordinator)).send({ fields, reason }).expect(409);
     expect(saveCorrection).toHaveBeenCalledTimes(1);
   });
 });

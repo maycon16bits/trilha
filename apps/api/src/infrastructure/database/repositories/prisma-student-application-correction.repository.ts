@@ -3,6 +3,8 @@ import { PRISMA } from "../tokens";
 import type {
   CompleteStudentApplicationCorrection,
   StoredStudentApplicationCorrection,
+  StudentApplicationCorrectionDetails,
+  StudentApplicationCorrectionDetailsReader,
   StudentApplicationCorrectionReader,
   StudentApplicationCorrectionSummary,
   StudentApplicationCorrectionSummaryReader,
@@ -21,6 +23,7 @@ export class PrismaStudentApplicationCorrectionRepository
   implements
     StudentApplicationCorrectionRequestRepository,
     StudentApplicationCorrectionReader,
+    StudentApplicationCorrectionDetailsReader,
     StudentApplicationCorrectionSummaryReader,
     StudentApplicationCorrectionWriter
 {
@@ -43,6 +46,7 @@ export class PrismaStudentApplicationCorrectionRepository
           studentId,
           coordinatorId: request.coordinatorId.toString(),
           fields: [...request.fields],
+          reason: request.reason,
           tokenHash: request.tokenHash,
           createdAt: request.createdAt,
           expiresAt: request.expiresAt,
@@ -50,6 +54,15 @@ export class PrismaStudentApplicationCorrectionRepository
       });
       return true;
     });
+  }
+
+  async findLatestByStudentId(studentId: string): Promise<StudentApplicationCorrectionDetails | null> {
+    const row = await this.prisma.studentApplicationCorrection.findFirst({
+      where: { studentId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: { fields: true, reason: true, createdAt: true, expiresAt: true, completedAt: true },
+    });
+    return row && { ...row, fields: row.fields as StudentApplicationCorrectionField[] };
   }
 
   async findLatestByStudentIds(ids: readonly string[]): Promise<StudentApplicationCorrectionSummary[]> {

@@ -127,9 +127,14 @@ export class StudentApplicationsController {
   requestApplicationCorrection(
     @CurrentUser({ required: true }) user: AuthenticatedUser,
     @Param("studentId") studentId: string,
-    @Body() body?: { fields?: unknown },
+    @Body() body?: { fields?: unknown; reason?: unknown },
   ) {
-    return this.requestCorrection.execute({ coordinatorId: user.id, studentId, fields: body?.fields });
+    return this.requestCorrection.execute({
+      coordinatorId: user.id,
+      studentId,
+      fields: body?.fields,
+      reason: body?.reason,
+    });
   }
 
   @Get("/correction/form")

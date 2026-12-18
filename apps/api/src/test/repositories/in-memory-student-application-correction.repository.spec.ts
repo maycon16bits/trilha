@@ -30,6 +30,7 @@ async function setup() {
     studentId: student.id,
     coordinatorId: new UniqueEntityId(),
     fields: ["schoolName"],
+    reason: "Confira os dados informados.",
     tokenHash: "token-hash",
     createdAt: now,
     expiresAt: new Date("2026-12-16T12:00:00Z"),
@@ -133,6 +134,20 @@ describe("InMemoryStudentApplicationCorrectionRepository", () => {
     ).resolves.toBe(false);
     await expect(repository.findByTokenHash(request.tokenHash)).resolves.toMatchObject({ completedAt: null });
     expect((await students.findById(student.id))?.approvalStatus).toBe(ApprovalStatus.CORRECTION_REQUESTED);
+  });
+
+  it("returns the selected fields and reason only for the owner of the correction", async () => {
+    const { repository, request } = await setup();
+    await repository.createForPendingApplication(request);
+    const { fields, reason, createdAt, expiresAt } = request;
+    await expect(repository.findLatestByStudentId(request.studentId.toString())).resolves.toEqual({
+      fields,
+      reason,
+      createdAt,
+      expiresAt,
+      completedAt: null,
+    });
+    await expect(repository.findLatestByStudentId(new UniqueEntityId().toString())).resolves.toBeNull();
   });
 
   it("returns only the latest correction summary for the requested student", async () => {

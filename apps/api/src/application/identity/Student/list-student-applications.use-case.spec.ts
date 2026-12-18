@@ -97,6 +97,7 @@ describe("ListStudentApplicationsUseCase", () => {
       studentId: student.id,
       coordinatorId: coordinator.id,
       fields: ["schoolName"] as const,
+      reason: "Confira os dados informados.",
       tokenHash: "correction-hash",
       createdAt: requestedAt,
       expiresAt: deadline,

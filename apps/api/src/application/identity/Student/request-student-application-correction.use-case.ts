@@ -35,6 +35,7 @@ interface RequestStudentApplicationCorrectionInput {
   coordinatorId: string;
   studentId: string;
   fields: unknown;
+  reason: unknown;
 }
 
 export interface StudentApplicationCorrectionRequest {
@@ -42,6 +43,7 @@ export interface StudentApplicationCorrectionRequest {
   studentId: UniqueEntityId;
   coordinatorId: UniqueEntityId;
   fields: readonly StudentApplicationCorrectionField[];
+  reason: string | null;
   tokenHash: string;
   createdAt: Date;
   expiresAt: Date;
@@ -71,7 +73,7 @@ export class RequestStudentApplicationCorrectionUseCase {
     @Inject(STUDENT_APPLICATION_VALIDITY) private readonly validityInMs = SEVEN_DAYS_IN_MS,
   ) {}
 
-  async execute({ coordinatorId, studentId, fields }: RequestStudentApplicationCorrectionInput) {
+  async execute({ coordinatorId, studentId, fields, reason }: RequestStudentApplicationCorrectionInput) {
     const actorId = new UniqueEntityId(coordinatorId);
     const coordinator = await this.users.findById(actorId);
     if (coordinator?.role !== UserRole.COORDINATOR || coordinator.status !== UserStatus.ACTIVE) {
@@ -98,6 +100,10 @@ export class RequestStudentApplicationCorrectionUseCase {
       selectedFields.add(field);
     }
 
+    if (typeof reason !== "string" || !reason.trim()) {
+      throw new InvalidStudentError("Informe o motivo da solicitação de correção");
+    }
+
     const token = this.tokens.generateToken();
     const now = new Date();
     const request: StudentApplicationCorrectionRequest = {
@@ -105,6 +111,7 @@ export class RequestStudentApplicationCorrectionUseCase {
       studentId: student.id,
       coordinatorId: actorId,
       fields: [...selectedFields],
+      reason: reason.trim(),
       tokenHash: this.tokens.hashToken(token),
       createdAt: now,
       expiresAt: new Date(now.getTime() + this.validityInMs),

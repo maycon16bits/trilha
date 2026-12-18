@@ -48,12 +48,16 @@ async function setup() {
     students,
     corrections,
     now,
-    input: { coordinatorId: coordinator.id.toString(), studentId: student.id.toString() },
+    input: {
+      coordinatorId: coordinator.id.toString(),
+      studentId: student.id.toString(),
+      reason: "  Confira o nome e o telefone.  ",
+    },
   };
 }
 
 describe("RequestStudentApplicationCorrectionUseCase", () => {
-  it("stores only the token hash and the selected fields", async () => {
+  it("stores the trimmed reason, selected fields and token hash", async () => {
     const { useCase, corrections, students, student, input } = await setup();
     const fields = ["name", "emergencyContact.phone"];
     const result = await useCase.execute({ ...input, fields });
@@ -62,10 +66,20 @@ describe("RequestStudentApplicationCorrectionUseCase", () => {
     expect((await students.findById(student.id))?.approvalStatus).toBe(ApprovalStatus.CORRECTION_REQUESTED);
     expect(corrections.items).toHaveLength(1);
     const request = corrections.items[0]!;
-    expect(request).toMatchObject({ fields, tokenHash: "hash" });
+    expect(request).toMatchObject({ fields, reason: "Confira o nome e o telefone.", tokenHash: "hash" });
     expect(request).not.toHaveProperty("token");
     expect(request.expiresAt.getTime() - request.createdAt.getTime()).toBe(7 * 24 * 60 * 60 * 1000);
   });
+
+  it.each([undefined, null, "", "   ", 42])(
+    "rejects an invalid reason (%p) without changing the application",
+    async (reason) => {
+      const { useCase, input, corrections, students, student } = await setup();
+      await expect(useCase.execute({ ...input, fields: ["name"], reason })).rejects.toThrow(InvalidStudentError);
+      expect(corrections.items).toHaveLength(0);
+      expect((await students.findById(student.id))?.approvalStatus).toBe(ApprovalStatus.PENDING);
+    },
+  );
 
   it.each(["email", "password", "emergencyContact", "emergencyContact.email"])(
     "rejects the entire request when %s is selected",

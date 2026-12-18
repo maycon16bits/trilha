@@ -47,6 +47,7 @@ async function setup() {
     studentId: user.id,
     coordinatorId: new UniqueEntityId(),
     fields,
+    reason: "Confira os dados informados.",
     tokenHash,
     createdAt: now,
     expiresAt,

@@ -67,6 +67,7 @@ async function setup(validityInMs = 60_000) {
     studentId: user.id,
     coordinatorId: coordinator.id,
     fields,
+    reason: "Confira os dados informados.",
     tokenHash: tokens.hashToken(token),
     createdAt: now,
     expiresAt: new Date(now.getTime() + validityInMs),

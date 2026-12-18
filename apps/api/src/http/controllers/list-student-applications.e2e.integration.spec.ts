@@ -178,6 +178,7 @@ describe("GET /student-applications", () => {
         studentId,
         coordinatorId: coordinator.id,
         fields: ["schoolName"],
+        reason: "Confira os dados informados.",
         tokenHash: randomBytes(32).toString("hex"),
         createdAt,
         expiresAt,

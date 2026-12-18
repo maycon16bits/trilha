@@ -34,6 +34,15 @@ export interface StudentApplicationCorrectionSummaryReader {
   findLatestByStudentIds(ids: readonly string[]): Promise<StudentApplicationCorrectionSummary[]>;
 }
 
+export type StudentApplicationCorrectionDetails = Pick<
+  StoredStudentApplicationCorrection,
+  "fields" | "reason" | "createdAt" | "expiresAt" | "completedAt"
+>;
+
+export interface StudentApplicationCorrectionDetailsReader {
+  findLatestByStudentId(studentId: string): Promise<StudentApplicationCorrectionDetails | null>;
+}
+
 export interface StudentApplicationCorrectionWriter {
   complete(input: CompleteStudentApplicationCorrection): Promise<boolean>;
 }
