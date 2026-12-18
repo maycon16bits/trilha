@@ -6,6 +6,7 @@ import {
   RejectStudentApplicationUseCase,
   RequestStudentApplicationCorrectionUseCase,
   SubmitStudentApplicationCorrectionUseCase,
+  ViewMyStudentApplicationUseCase,
   ViewStudentApplicationCorrectionUseCase,
   ViewStudentApplicationUseCase,
 } from "../application/identity/Student";
@@ -18,6 +19,7 @@ const useCases = [
   RejectStudentApplicationUseCase,
   RequestStudentApplicationCorrectionUseCase,
   SubmitStudentApplicationCorrectionUseCase,
+  ViewMyStudentApplicationUseCase,
   ViewStudentApplicationCorrectionUseCase,
   ViewStudentApplicationUseCase,
 ];
