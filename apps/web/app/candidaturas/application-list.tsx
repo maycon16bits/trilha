@@ -1,8 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState } from "react";
+import { ApplicationDetails } from "./application-details";
 import { ApplicationFilterForm } from "./application-filter-form";
 import { statuses, type ApplicationFilters } from "./filters";
+import { NewInvitation } from "./new-invitation";
 import { searchApplications } from "./search";
 
 const dateFormatter = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Recife" });
@@ -15,6 +17,10 @@ export function ApplicationList({ initial }: { initial: ListState }) {
     initial,
   );
   const { page, search, status } = filters;
+  function refresh() {
+    startTransition(() => run(filters));
+  }
+
   function changePage(target: number) {
     return () => run({ ...filters, page: target });
   }
@@ -22,7 +28,10 @@ export function ApplicationList({ initial }: { initial: ListState }) {
   return (
     <>
       <div className="application-list-header">
-        <h2 id="list-title">Inscrições e convites</h2>
+        <div className="list-heading">
+          <h2 id="list-title">Inscrições e convites</h2>
+          <NewInvitation disabled={pending} onCreated={refresh} />
+        </div>
         <ApplicationFilterForm search={search} status={status} run={run} pending={pending} />
       </div>
       {pending ? (
@@ -35,7 +44,7 @@ export function ApplicationList({ initial }: { initial: ListState }) {
         <>
           <div className="table-wrap">
             <table>
-              <thead><tr><th scope="col">Candidato</th><th scope="col">Status</th><th scope="col">Envio ou convite</th></tr></thead>
+              <thead><tr><th scope="col">Candidato</th><th scope="col">Status</th><th scope="col">Envio ou convite</th><th scope="col">Ação</th></tr></thead>
               <tbody>{result.items.map(item => {
                 const [label, tone] = statuses[item.status];
                 const date = item.submittedAt ?? item.invitedAt;
@@ -44,6 +53,7 @@ export function ApplicationList({ initial }: { initial: ListState }) {
                     <td><strong>{item.name ?? "Convite de aluno"}</strong><small>{item.email}</small></td>
                     <td><span className={"pill " + tone}>{label}</span></td>
                     <td>{date ? <time dateTime={date}>{dateFormatter.format(new Date(date))}</time> : "—"}</td>
+                    <td><ApplicationDetails item={item} onChanged={refresh} /></td>
                   </tr>
                 );
               })}</tbody>

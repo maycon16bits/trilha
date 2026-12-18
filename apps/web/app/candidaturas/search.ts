@@ -5,17 +5,20 @@ import { redirect } from "next/navigation";
 import { apiRequest, sessionCookie } from "../api";
 import { applicationQuery, statuses, type ApplicationFilters } from "./filters";
 
-type Status = keyof typeof statuses;
+export type ApplicationItem = {
+  studentId: string | null;
+  invitationId: string | null;
+  name: string | null;
+  email: string;
+  status: keyof typeof statuses;
+  submittedAt: string | null;
+  invitedAt: string | null;
+  invitationExpiresAt: string | null;
+  correction: { requestedAt: string; expiresAt: string; completedAt: string | null } | null;
+};
+
 type CandidateList = {
-  items: {
-    studentId: string | null;
-    invitationId: string | null;
-    name: string | null;
-    email: string;
-    status: Status;
-    submittedAt: string | null;
-    invitedAt: string | null;
-  }[];
+  items: ApplicationItem[];
   pagination: { page: number; total: number; totalPages: number };
 };
 
