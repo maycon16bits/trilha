@@ -25,7 +25,7 @@ Não existe cadastro público: toda conta nasce de um **convite exclusivo** cria
 
 ## Rotas da API
 
-Com a API em execução, abra o [Swagger UI](http://localhost:3000/docs) para consultar as rotas e enviar requisições. Em **Authorize**, informe o JWT de login ou o token de correção no campo correspondente. O Swagger UI adiciona o prefixo `Bearer` ao enviar a requisição.
+Com a API em execução, abra o [Swagger UI](http://localhost:3000/docs) para consultar as rotas e enviar requisições. Em **Authorize**, informe o JWT retornado pelo login (inclusive para consultar e enviar correções como aluno). O Swagger UI adiciona o prefixo `Bearer` ao enviar a requisição.
 
 O contrato HTTP está em [docs/openapi.yaml](docs/openapi.yaml) e é servido pela API em `/openapi.yaml`. O navegador carrega o JavaScript e o CSS do Swagger UI pelo jsDelivr.
 
@@ -95,6 +95,7 @@ cp -n apps/api/.env.example apps/api/.env
 # Em apps/api/.env, use a senha do .env da raiz em DATABASE_URL:
 # postgresql://trilha:SENHA@127.0.0.1:5432/trilha
 # Defina JWT_SECRET com outro valor, gerado separadamente com openssl rand -hex 32.
+# Configure também INVITATION_TOKEN_KEYS conforme a seção de variáveis abaixo.
 
 # 4. Banco
 docker compose up -d db
@@ -128,6 +129,19 @@ Verifique em `GET http://localhost:3000/health`. A resposta esperada é:
 | `DATABASE_URL` | sim | — | URL de conexão do PostgreSQL |
 | `PORT` | não | `3000` | Porta da API |
 | `JWT_SECRET` | sim | — | Chave de assinatura do JWT com 64 caracteres hexadecimais |
+| `INVITATION_TOKEN_KEY_ID` | sim | — | Identificador da chave ativa de cifragem de convites |
+| `INVITATION_TOKEN_KEYS` | sim | — | Objeto JSON identificador → chave de 64 caracteres hexadecimais, independente do JWT |
+
+Para configurar a recuperação de convites, gere **outra** chave com `openssl rand -hex 32` e configure em `apps/api/.env`:
+
+```dotenv
+INVITATION_TOKEN_KEY_ID=v1
+INVITATION_TOKEN_KEYS='{"v1":"SUBSTITUA_PELA_CHAVE_GERADA"}'
+```
+
+Não versione as chaves. Mantenha-as em um gerenciador de segredos ou ambiente protegido, com backup seguro. A API exige essa configuração na inicialização. Para rotacionar, acrescente uma nova chave (`v2`) ao JSON e altere o identificador ativo para `v2`; mantenha as chaves anteriores até que os convites correspondentes deixem de estar abertos. A consulta não estende a validade nem recifra o token. Se uma chave anterior tiver sido perdida, o convite aberto correspondente poderá ser reemitido explicitamente.
+
+A migration de convites adiciona uma coluna nullable sem alterar os hashes existentes. Convites antigos permanecem válidos até seu prazo original, mas somente a reemissão explícita gera um novo link.
 
 ## Comandos
 

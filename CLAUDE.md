@@ -95,7 +95,7 @@ Regras:
 - Só a coordenação justifica falta; o professor vê a justificativa e pode corrigir um lançamento errado de chamada (RN-25).
 - Disciplinas e turmas são criadas pela coordenação. Nunca fixar nomes de disciplinas no código.
 - Fotos de redação e materiais são privados (URL assinada e temporária).
-- Tokens de uso único (convite, recuperação de senha): só o hash é guardado, com expiração.
+- Tokens de uso único: validação por hash, com expiração. Convites também têm cópia cifrada para recuperação autorizada enquanto abertos (RN-20); recuperação de senha guarda somente o hash.
 
 ## Qualidade
 

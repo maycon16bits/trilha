@@ -171,6 +171,128 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "500":
           $ref: "#/components/responses/InternalError"
+  /invitations/{invitationId}:
+    parameters:
+      - name: invitationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: viewStudentInvitation
+      tags: [Convites]
+      summary: Consultar convite e recuperar o token original
+      description: >-
+        Apenas coordenadores ativos. A consulta não altera a validade nem gera outro link.
+        O token é nulo para convites encerrados ou abertos irrecuperáveis.
+      security:
+        - accessToken: []
+      responses:
+        "200":
+          description: Detalhes do convite.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invitationId, email, phone, status, createdAt, expiresAt, linkStatus, token]
+                properties:
+                  invitationId:
+                    type: string
+                    format: uuid
+                  email:
+                    type: string
+                    format: email
+                  phone:
+                    type: string
+                  status:
+                    type: string
+                    enum: [AWAITING_SUBMISSION, USED, REVOKED, EXPIRED]
+                  createdAt:
+                    type: string
+                    format: date-time
+                  expiresAt:
+                    type: string
+                    format: date-time
+                  linkStatus:
+                    type: string
+                    enum: [AVAILABLE, UNRECOVERABLE, CLOSED]
+                  token:
+                    type: [string, "null"]
+              example:
+                invitationId: "c83482e2-4d72-47ad-9d86-2335e2a15770"
+                email: aluno@example.com
+                phone: "81999999999"
+                status: AWAITING_SUBMISSION
+                createdAt: "2026-12-18T12:00:00Z"
+                expiresAt: "2026-12-25T12:00:00Z"
+                linkStatus: UNRECOVERABLE
+                token: null
+        "400":
+          description: UUID inválido.
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "404":
+          description: Convite de aluno não encontrado.
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /invitations/{invitationId}/reissue:
+    parameters:
+      - name: invitationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: reissueStudentInvitation
+      tags: [Convites]
+      summary: Reemitir convite aberto irrecuperável
+      description: >-
+        Exige coordenador ativo com perfil de equipe. Revoga o convite anterior e cria
+        outro com os mesmos contatos e novo prazo de sete dias, atomicamente. Não
+        recebe corpo. Um convite com link disponível não pode ser reemitido.
+      security:
+        - accessToken: []
+      responses:
+        "201":
+          description: Novo convite criado; o token anterior não pode mais ser aceito.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invitationId, token, expiresAt]
+                properties:
+                  invitationId:
+                    type: string
+                    format: uuid
+                  token:
+                    type: string
+                  expiresAt:
+                    type: string
+                    format: date-time
+        "400":
+          description: UUID inválido.
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "404":
+          description: Convite de aluno não encontrado.
+        "409":
+          description: Link disponível, convite usado, conta existente ou conflito de atualização.
+        "410":
+          description: Convite expirado ou revogado.
+        "500":
+          $ref: "#/components/responses/InternalError"
   /invitations/accept:
     post:
       operationId: acceptStudentInvitation
@@ -363,6 +485,92 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
+  /student-applications/me:
+    get:
+      operationId: viewMyStudentApplication
+      tags: [Candidaturas]
+      summary: Consultar a própria candidatura
+      description: >-
+        Exige uma conta ativa com papel STUDENT, independentemente da aprovação.
+        Após o login por e-mail e senha, envie o accessToken como Bearer.
+        A identidade vem exclusivamente do JWT; não é necessário enviar um ID.
+        O prazo vencido é indicado em status sem alterar approvalStatus no banco.
+        Uma correção concluída pode aparecer no histórico, mas não como pendência.
+        A resposta não contém dados cadastrais, tokens de correção ou informações de outros alunos.
+      security:
+        - accessToken: []
+      responses:
+        "200":
+          description: Situação atual da candidatura do aluno autenticado.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyStudentApplication"
+              examples:
+                pending:
+                  summary: Em análise
+                  value:
+                    approvalStatus: PENDING
+                    status: PENDING
+                    rejectionReason: null
+                    correction: null
+                correctionRequested:
+                  summary: Correção solicitada
+                  value:
+                    approvalStatus: CORRECTION_REQUESTED
+                    status: CORRECTION_REQUESTED
+                    rejectionReason: null
+                    correction:
+                      fields: [schoolName, emergencyContact.phone]
+                      reason: Confira a escola e o telefone de emergência.
+                      requestedAt: "2026-12-18T12:00:00Z"
+                      expiresAt: "2026-12-25T12:00:00Z"
+                      completedAt: null
+                correctionExpired:
+                  summary: Correção vencida
+                  value:
+                    approvalStatus: CORRECTION_REQUESTED
+                    status: CORRECTION_EXPIRED
+                    rejectionReason: null
+                    correction:
+                      fields: [schoolName]
+                      reason: Confira o nome da escola.
+                      requestedAt: "2026-12-01T12:00:00Z"
+                      expiresAt: "2026-12-08T12:00:00Z"
+                      completedAt: null
+                rejected:
+                  summary: Rejeitada
+                  value:
+                    approvalStatus: REJECTED
+                    status: REJECTED
+                    rejectionReason: A documentação não pertence ao candidato.
+                    correction: null
+                approved:
+                  summary: Aprovada
+                  value:
+                    approvalStatus: APPROVED
+                    status: APPROVED
+                    rejectionReason: null
+                    correction: null
+        "401":
+          description: JWT ausente, inválido, revogado ou expirado, ou conta inativa ou inexistente.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: O papel no JWT não é STUDENT.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          $ref: "#/components/responses/ApplicationNotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
   "/student-applications/{studentId}":
     parameters:
       - $ref: "#/components/parameters/StudentId"
@@ -510,7 +718,7 @@ paths:
       summary: Solicitar correção de candidatura
       description: >-
         Exige um coordenador ativo e uma candidatura em PENDING. Selecione individualmente os campos
-        liberados para correção e informe o motivo. O token expira em sete dias.
+        liberados para correção e informe o motivo. O pedido expira em sete dias e é respondido pela sessão autenticada do aluno.
       security:
         - accessToken: []
       requestBody:
@@ -551,7 +759,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [correctionRequestId, studentId, approvalStatus, token, expiresAt]
+                required: [correctionRequestId, studentId, approvalStatus, expiresAt]
                 properties:
                   correctionRequestId:
                     type: string
@@ -562,8 +770,6 @@ paths:
                   approvalStatus:
                     type: string
                     const: CORRECTION_REQUESTED
-                  token:
-                    type: string
                   expiresAt:
                     type: string
                     format: date-time
@@ -571,7 +777,6 @@ paths:
                 correctionRequestId: 47eec0c3-d83c-46b5-a893-98be89fb85a1
                 studentId: c1a20b66-605b-4ba8-a7b7-d876ff2f1afa
                 approvalStatus: CORRECTION_REQUESTED
-                token: <token-de-correcao>
                 expiresAt: "2026-12-16T12:00:00.000Z"
         "400":
           description: ID inválido, campos inválidos ou motivo ausente, em branco ou inválido.
@@ -594,12 +799,15 @@ paths:
       operationId: viewStudentApplicationCorrection
       tags: [Candidaturas]
       summary: Consultar formulário de correção
-      description: Exige uma conta de aluno ativa e um token de correção válido. Retorna somente os campos solicitados. A consulta não consome o token.
+      description: >-
+        Exige o JWT de um aluno ativo. Consulta somente a solicitação aberta mais recente da
+        própria candidatura. Retorna os campos solicitados, os valores atuais, o motivo e o prazo.
+        Consultar o formulário não conclui a solicitação.
       security:
-        - correctionToken: []
+        - accessToken: []
       responses:
         "200":
-          description: "Formulário atual, campos liberados e validade do token."
+          description: Formulário atual, identificador da solicitação e prazo.
           headers:
             Cache-Control:
               $ref: "#/components/headers/NoStore"
@@ -607,17 +815,38 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [fields, expiresAt, form]
+                required: [correctionRequestId, fields, reason, requestedAt, expiresAt, form]
                 properties:
+                  correctionRequestId:
+                    type: string
+                    format: uuid
                   fields:
                     $ref: "#/components/schemas/CorrectionFields"
+                  reason:
+                    type: [string, "null"]
+                    description: Pode ser null para solicitações antigas.
+                  requestedAt:
+                    type: string
+                    format: date-time
                   expiresAt:
                     type: string
                     format: date-time
                   form:
+                    $ref: "#/components/schemas/CorrectionForm"
+              example:
+                correctionRequestId: 47eec0c3-d83c-46b5-a893-98be89fb85a1
+                fields: [schoolName, emergencyContact.phone]
+                reason: Confira a escola e o telefone.
+                requestedAt: "2026-12-18T12:00:00.000Z"
+                expiresAt: "2026-12-25T12:00:00.000Z"
+                form:
                   schoolName: Escola Estadual
                   emergencyContact:
                     phone: "81988887777"
+        "401":
+          $ref: "#/components/responses/StudentUnauthorized"
+        "403":
+          $ref: "#/components/responses/StudentForbidden"
         "410":
           $ref: "#/components/responses/CorrectionUnavailable"
         "429":
@@ -632,20 +861,25 @@ paths:
       description: >-
         Inclua em changes todos e somente os campos solicitados em fields. Para confirmar um valor,
         reenvie o valor atual. Use chaves com ponto para campos do contato de emergência.
-        O envio aceito consome o token e devolve a candidatura a PENDING.
+        Informe correctionRequestId retornado pelo formulário. O JWT identifica o aluno.
+        O envio aceito conclui o pedido e devolve a candidatura a PENDING na mesma transação.
       security:
-        - correctionToken: []
+        - accessToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [changes]
+              required: [correctionRequestId, changes]
               properties:
+                correctionRequestId:
+                  type: string
+                  format: uuid
                 changes:
                   $ref: "#/components/schemas/CorrectionChanges"
             example:
+              correctionRequestId: 47eec0c3-d83c-46b5-a893-98be89fb85a1
               changes:
                 schoolName: Escola Estadual Recife
                 emergencyContact.phone: "81977776666"
@@ -674,7 +908,7 @@ paths:
           description: >-
             Corpo ausente ou inválido, campo solicitado ausente, campo bloqueado ou valor inválido.
             Se faltarem campos em changes, error.details.missingFields lista as chaves ausentes.
-            O token continua utilizável enquanto estiver válido.
+            A solicitação continua aberta enquanto estiver válida.
           content:
             application/json:
               schema:
@@ -685,6 +919,16 @@ paths:
                   message: Envie todos os campos solicitados para correção
                   details:
                     missingFields: [emergencyContact.phone]
+        "401":
+          $ref: "#/components/responses/StudentUnauthorized"
+        "403":
+          $ref: "#/components/responses/StudentForbidden"
+        "409":
+          description: STALE_CORRECTION_REQUEST — o identificador não corresponde à solicitação atual; consulte o formulário novamente.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "410":
           $ref: "#/components/responses/CorrectionUnavailable"
         "429":
@@ -698,10 +942,6 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: JWT retornado pelo login em accessToken.
-    correctionToken:
-      type: http
-      scheme: bearer
-      description: Token retornado ao solicitar uma correção de candidatura.
   parameters:
     StudentId:
       name: studentId
@@ -773,10 +1013,20 @@ components:
             error:
               code: INVALID_STATUS_TRANSITION
               message: A candidatura está fora de PENDING.
+    StudentUnauthorized:
+      description: JWT ausente, inválido, revogado ou expirado, ou conta inativa ou inexistente.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    StudentForbidden:
+      description: O papel no JWT não é STUDENT.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
     CorrectionUnavailable:
-      description: >-
-        Token ausente, inválido, expirado ou já utilizado, ou candidatura fora de
-        CORRECTION_REQUESTED.
+      description: Solicitação inexistente, concluída ou vencida, ou candidatura fora de CORRECTION_REQUESTED.
       content:
         application/json:
           schema:
@@ -784,9 +1034,7 @@ components:
           example:
             error:
               code: STUDENT_APPLICATION_CORRECTION_UNAVAILABLE
-              message: >-
-                Token ausente, inválido, expirado ou já utilizado, ou candidatura fora de
-                CORRECTION_REQUESTED.
+              message: Solicitação de correção indisponível
     InternalError:
       description: Erro interno do servidor.
       content:
@@ -983,6 +1231,39 @@ components:
           description: Dados do pedido de correção mais recente, quando houver.
           required: [requestedAt, expiresAt, completedAt]
           properties:
+            requestedAt:
+              type: string
+              format: date-time
+            expiresAt:
+              type: string
+              format: date-time
+            completedAt:
+              type: [string, "null"]
+              format: date-time
+    MyStudentApplication:
+      type: object
+      required: [approvalStatus, status, rejectionReason, correction]
+      properties:
+        approvalStatus:
+          type: string
+          description: Status persistido da candidatura.
+          enum: [PENDING, CORRECTION_REQUESTED, APPROVED, REJECTED]
+        status:
+          type: string
+          description: Situação exibida ao aluno, incluindo o vencimento de uma correção não concluída.
+          enum: [PENDING, CORRECTION_REQUESTED, CORRECTION_EXPIRED, APPROVED, REJECTED]
+        rejectionReason:
+          type: [string, "null"]
+        correction:
+          type: [object, "null"]
+          description: Última solicitação, inclusive concluída; null quando nunca houve correção.
+          required: [fields, reason, requestedAt, expiresAt, completedAt]
+          properties:
+            fields:
+              $ref: "#/components/schemas/CorrectionFields"
+            reason:
+              type: [string, "null"]
+              description: Pode ser null para solicitações antigas.
             requestedAt:
               type: string
               format: date-time
