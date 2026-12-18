@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { apiRequest, sessionCookie } from "./api";
 
-type LoginState = { error?: string; success?: string };
+type LoginState = { error?: string };
 
 export async function login(_: LoginState, form: FormData): Promise<LoginState> {
   const email = String(form.get("email") ?? "").trim();
@@ -43,7 +43,7 @@ export async function login(_: LoginState, form: FormData): Promise<LoginState> 
     return { error: "A API retornou uma resposta de login inválida." };
   }
 
-  // O papel orienta a interface. A API valida o JWT ao servir a listagem.
+  // O papel orienta a interface. A API valida o JWT ao servir cada área.
   if (claims.role !== role) {
     await revoke(accessToken);
     return { error: "Esta conta não pertence à área selecionada." };
@@ -56,12 +56,6 @@ export async function login(_: LoginState, form: FormData): Promise<LoginState> 
   const store = await cookies();
   const previous = store.get(sessionCookie)?.value;
   if (previous) await revoke(previous);
-  if (role === "STUDENT") {
-    await revoke(accessToken);
-    store.delete(sessionCookie);
-    return { success: "Login realizado. A área do aluno estará disponível em uma próxima etapa." };
-  }
-
   store.set(sessionCookie, accessToken, {
     httpOnly: true,
     sameSite: "lax",
@@ -69,7 +63,7 @@ export async function login(_: LoginState, form: FormData): Promise<LoginState> 
     path: "/",
     maxAge,
   });
-  redirect("/candidaturas");
+  redirect(role === "STUDENT" ? "/aluno" : "/candidaturas");
 }
 
 async function revoke(token: string) {

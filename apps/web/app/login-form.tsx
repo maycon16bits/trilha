@@ -3,8 +3,8 @@
 import { useActionState, useState } from "react";
 import { login } from "./actions";
 
-export function LoginForm() {
-  const [role, setRole] = useState<"COORDINATOR" | "STUDENT">("COORDINATOR");
+export function LoginForm({ initialRole = "COORDINATOR" }: { initialRole?: "COORDINATOR" | "STUDENT" }) {
+  const [role, setRole] = useState<"COORDINATOR" | "STUDENT">(initialRole);
   const [state, submit, pending] = useActionState(login, {});
 
   return (
@@ -24,7 +24,6 @@ export function LoginForm() {
       <label>Senha<input type="password" name="password" autoComplete="current-password" required /></label>
       <button className="primary" disabled={pending}>{pending ? "Entrando…" : "Entrar"}</button>
       {state.error && <p className="notice error" role="alert">{state.error}</p>}
-      {state.success && <p className="notice" role="status">{state.success}</p>}
     </form>
   );
 }
