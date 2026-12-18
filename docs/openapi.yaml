@@ -375,7 +375,7 @@ paths:
         - accessToken: []
       responses:
         "200":
-          description: Conta e dados da candidatura.
+          description: Conta, dados da candidatura e última solicitação de correção, inclusive concluída ou expirada.
           headers:
             Cache-Control:
               $ref: "#/components/headers/NoStore"
@@ -510,7 +510,7 @@ paths:
       summary: Solicitar correção de candidatura
       description: >-
         Exige um coordenador ativo e uma candidatura em PENDING. Selecione individualmente os campos
-        liberados para correção. O token expira em sete dias.
+        liberados para correção e informe o motivo. O token expira em sete dias.
       security:
         - accessToken: []
       requestBody:
@@ -519,11 +519,17 @@ paths:
           application/json:
             schema:
               type: object
-              required: [fields]
+              required: [fields, reason]
               properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  pattern: \S
+                  description: Motivo da solicitação, salvo sem espaços nas extremidades.
                 fields:
                   $ref: "#/components/schemas/CorrectionFields"
             example:
+              reason: Confira os dados pessoais, escolares e do contato de emergência.
               fields:
                 - name
                 - birthDate
@@ -568,7 +574,7 @@ paths:
                 token: <token-de-correcao>
                 expiresAt: "2026-12-16T12:00:00.000Z"
         "400":
-          description: "ID fora do formato UUID ou lista de campos ausente, vazia ou inválida."
+          description: ID inválido, campos inválidos ou motivo ausente, em branco ou inválido.
           content:
             application/json:
               schema:
@@ -988,8 +994,27 @@ components:
               format: date-time
     StudentApplication:
       type: object
-      required: [user, student]
+      required: [user, student, correction]
       properties:
+        correction:
+          type: [object, "null"]
+          description: Última solicitação de correção ou null se a candidatura nunca teve uma solicitação.
+          required: [fields, reason, requestedAt, expiresAt, completedAt]
+          properties:
+            fields:
+              $ref: "#/components/schemas/CorrectionFields"
+            reason:
+              type: [string, "null"]
+              description: Solicitações anteriores ao registro do motivo podem retornar null.
+            requestedAt:
+              type: string
+              format: date-time
+            expiresAt:
+              type: string
+              format: date-time
+            completedAt:
+              type: [string, "null"]
+              format: date-time
         user:
           type: object
           required:
