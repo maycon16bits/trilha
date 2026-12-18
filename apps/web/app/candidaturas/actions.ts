@@ -137,11 +137,11 @@ export async function decideApplication(
     };
   }
   if (status === "CORRECTION_REQUESTED") {
-    const { token, expiresAt } = result;
-    if (typeof token !== "string" || !token || typeof expiresAt !== "string" || Number.isNaN(Date.parse(expiresAt))) {
-      return { error: "A correção foi registrada, mas o link está indisponível.", refresh: true };
+    const { correctionRequestId, expiresAt } = result;
+    if (!validStudentId(correctionRequestId) || typeof expiresAt !== "string" || Number.isNaN(Date.parse(expiresAt))) {
+      return { error: "Não foi possível confirmar os dados da solicitação. Confira o status antes de tentar novamente.", refresh: true };
     }
-    return { status, token, expiresAt };
+    return { status, expiresAt };
   }
   return { status };
 }

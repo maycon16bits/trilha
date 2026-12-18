@@ -1,4 +1,4 @@
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useState } from "react";
 import { decideApplication, type ApplicationData } from "./actions";
 import { correctionFields, decisions, type CorrectionField, type Decision, type DecisionResult } from "./decision";
 import { Drawer } from "./drawer";
@@ -51,7 +51,7 @@ export function DecisionDrawer({ studentId, data, decision, onCancel, onClose, o
   }
 
   return (
-    <Drawer title={success ? "Decisão registrada" : title} busy={pending} onClose={close}>
+    <Drawer title={success ? (correction ? "Correção solicitada" : "Decisão registrada") : title} busy={pending} onClose={close}>
       <section className="panel">
         <h3>{data.user.name}</h3>
         <p>{data.user.email}</p>
@@ -62,7 +62,14 @@ export function DecisionDrawer({ studentId, data, decision, onCancel, onClose, o
           {result && "error" in result ? (
             <p className="notice error">{result.error}</p>
           ) : result?.status === "CORRECTION_REQUESTED" ? (
-            <CorrectionMessage result={result} selected={selected} reason={reason.trim()} />
+            <>
+              <p className="notice">Solicitação de correção registrada com sucesso. O aluno verá o pedido ao acessar sua conta.</p>
+              <p>Prazo: {new Date(result.expiresAt).toLocaleString("pt-BR", {
+                dateStyle: "short",
+                timeStyle: "short",
+                timeZone: "America/Recife",
+              })} (horário de Recife).</p>
+            </>
           ) : (
             <>
               <h3>{rejecting ? "Candidatura rejeitada" : "Candidatura aprovada"}</h3>
@@ -114,7 +121,7 @@ export function DecisionDrawer({ studentId, data, decision, onCancel, onClose, o
           )}
           {correction && (
             <p className="decision-hint">
-              O motivo será salvo na candidatura e incluído na mensagem para o aluno.
+              O motivo e os campos selecionados ficarão disponíveis na área do aluno.
             </p>
           )}
           {result?.error && (
@@ -133,63 +140,5 @@ export function DecisionDrawer({ studentId, data, decision, onCancel, onClose, o
         </form>
       )}
     </Drawer>
-  );
-}
-
-function CorrectionMessage({
-  result,
-  selected,
-  reason,
-}: {
-  result: Extract<DecisionResult, { status: "CORRECTION_REQUESTED" }>;
-  selected: CorrectionField[];
-  reason: string;
-}) {
-  const text = useRef<HTMLTextAreaElement>(null);
-  const [feedback, setFeedback] = useState("");
-  const link = window.location.origin + "/correcao#token=" + encodeURIComponent(result.token);
-  const expiration = new Date(result.expiresAt).toLocaleString("pt-BR", {
-    dateStyle: "short",
-    timeStyle: "short",
-    timeZone: "America/Recife",
-  });
-  const fields = selected.map((field) => "• " + correctionFields[field]).join("\n");
-  const message = [
-    "A coordenação do Trilha pediu que você corrija os seguintes dados da sua inscrição.",
-    fields,
-    reason,
-    "Envie a correção até " + expiration + " (horário de Recife) pelo link abaixo.",
-    link,
-  ].join("\n\n");
-
-  async function copy(onlyLink: boolean) {
-    try {
-      await navigator.clipboard.writeText(onlyLink ? link : message);
-      setFeedback(onlyLink ? "Link copiado." : "Mensagem copiada.");
-    } catch {
-      text.current?.focus();
-      text.current?.setSelectionRange(onlyLink ? message.length - link.length : 0, message.length);
-      setFeedback("Texto selecionado. Use a opção de copiar do seu dispositivo.");
-    }
-  }
-
-  return (
-    <>
-      <h3>Correção solicitada</h3>
-      <p>Copie a mensagem antes de fechar. O link de uso único só fica disponível nesta tela.</p>
-      <label>
-        Mensagem para o aluno
-        <textarea ref={text} readOnly rows={9} value={message} />
-      </label>
-      <div className="drawer-actions">
-        <button type="button" onClick={() => copy(true)}>
-          Copiar link
-        </button>
-        <button type="button" onClick={() => copy(false)}>
-          Copiar mensagem
-        </button>
-      </div>
-      {feedback && <p>{feedback}</p>}
-    </>
   );
 }

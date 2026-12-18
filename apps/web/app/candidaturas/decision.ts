@@ -28,4 +28,4 @@ export type CorrectionField = keyof typeof correctionFields;
 export type DecisionResult =
   | { error: string; refresh?: boolean }
   | { status: "APPROVED" | "REJECTED" }
-  | { status: "CORRECTION_REQUESTED"; token: string; expiresAt: string };
+  | { status: "CORRECTION_REQUESTED"; expiresAt: string };
