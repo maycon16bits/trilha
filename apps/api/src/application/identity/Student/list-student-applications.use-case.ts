@@ -17,6 +17,7 @@ import type {
   StudentApplicationCorrectionSummary,
   StudentApplicationCorrectionSummaryReader,
 } from "./student-application-correction";
+import { getStudentApplicationDisplayStatus } from "./student-application-correction";
 
 const INVITATION_DISPLAY_STATUS = {
   [InvitationStatus.OPEN]: "AWAITING_SUBMISSION",
@@ -172,18 +173,12 @@ export class ListStudentApplicationsUseCase {
     correction: StudentApplicationCorrectionSummary | undefined,
     now: Date,
   ): StudentApplicationListItem {
-    const correctionExpired =
-      application.approvalStatus === ApprovalStatus.CORRECTION_REQUESTED &&
-      correction &&
-      !correction.completedAt &&
-      correction.expiresAt <= now;
-
     return {
       invitationId: invitation?.id.toString() ?? null,
       studentId: account.id,
       name: account.name,
       email: account.email,
-      status: correctionExpired ? "CORRECTION_EXPIRED" : application.approvalStatus,
+      status: getStudentApplicationDisplayStatus(application.approvalStatus, correction, now),
       invitedAt: invitation?.createdAt ?? null,
       invitationExpiresAt: invitation?.expiresAt ?? null,
       submittedAt: invitation?.usedAt ?? application.createdAt,

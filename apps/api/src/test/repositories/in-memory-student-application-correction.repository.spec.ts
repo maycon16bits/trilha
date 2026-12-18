@@ -31,7 +31,6 @@ async function setup() {
     coordinatorId: new UniqueEntityId(),
     fields: ["schoolName"],
     reason: "Confira os dados informados.",
-    tokenHash: "token-hash",
     createdAt: now,
     expiresAt: new Date("2026-12-16T12:00:00Z"),
   };
@@ -72,7 +71,7 @@ describe("InMemoryStudentApplicationCorrectionRepository", () => {
 
   it("stores only one request when two submissions target the same application", async () => {
     const { repository, request } = await setup();
-    const second = { ...request, id: new UniqueEntityId(), tokenHash: "other-hash" };
+    const second = { ...request, id: new UniqueEntityId() };
 
     await expect(
       Promise.all([repository.createForPendingApplication(request), repository.createForPendingApplication(second)]),
@@ -97,12 +96,15 @@ describe("InMemoryStudentApplicationCorrectionRepository", () => {
     });
   });
 
-  it("finds a request by token hash", async () => {
+  it("finds an open request by its student identifier", async () => {
     const { repository, request } = await setup();
     await repository.createForPendingApplication(request);
 
-    await expect(repository.findByTokenHash(request.tokenHash)).resolves.toEqual({ ...request, completedAt: null });
-    await expect(repository.findByTokenHash("missing")).resolves.toBeNull();
+    await expect(repository.findLatestOpenByStudentId(request.studentId.toString())).resolves.toEqual({
+      ...request,
+      completedAt: null,
+    });
+    await expect(repository.findLatestOpenByStudentId(new UniqueEntityId().toString())).resolves.toBeNull();
   });
 
   it("completes an open request only once and returns the application to pending", async () => {
@@ -116,7 +118,10 @@ describe("InMemoryStudentApplicationCorrectionRepository", () => {
     };
 
     await expect(Promise.all([repository.complete(input), repository.complete(input)])).resolves.toEqual([true, false]);
-    await expect(repository.findByTokenHash(request.tokenHash)).resolves.toMatchObject({ completedAt: input.now });
+    await expect(repository.findLatestOpenByStudentId(request.studentId.toString())).resolves.toBeNull();
+    await expect(repository.findLatestByStudentId(request.studentId.toString())).resolves.toMatchObject({
+      completedAt: input.now,
+    });
     expect((await students.findById(student.id))?.approvalStatus).toBe(ApprovalStatus.PENDING);
   });
 
@@ -132,7 +137,9 @@ describe("InMemoryStudentApplicationCorrectionRepository", () => {
         now: request.expiresAt,
       }),
     ).resolves.toBe(false);
-    await expect(repository.findByTokenHash(request.tokenHash)).resolves.toMatchObject({ completedAt: null });
+    await expect(repository.findLatestOpenByStudentId(request.studentId.toString())).resolves.toMatchObject({
+      completedAt: null,
+    });
     expect((await students.findById(student.id))?.approvalStatus).toBe(ApprovalStatus.CORRECTION_REQUESTED);
   });
 
@@ -159,8 +166,12 @@ describe("InMemoryStudentApplicationCorrectionRepository", () => {
       changedFields: new Set(),
       now: request.createdAt,
     });
-    const latest = { ...request, id: new UniqueEntityId(), tokenHash: "latest", createdAt: new Date("2026-12-10") };
+    const latest = { ...request, id: new UniqueEntityId(), createdAt: new Date("2026-12-10") };
     await repository.createForPendingApplication(latest);
+    await expect(repository.findLatestOpenByStudentId(student.id.toString())).resolves.toEqual({
+      ...latest,
+      completedAt: null,
+    });
 
     await expect(repository.findLatestByStudentIds([new UniqueEntityId().toString()])).resolves.toEqual([]);
     await expect(repository.findLatestByStudentIds([student.id.toString()])).resolves.toEqual([

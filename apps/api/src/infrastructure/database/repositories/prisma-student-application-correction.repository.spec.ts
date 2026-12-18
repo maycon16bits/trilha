@@ -12,7 +12,6 @@ function setup() {
   const updateMany = jest.fn().mockResolvedValue({ count: 1 });
   const create = jest.fn().mockResolvedValue({});
   const claim = jest.fn().mockResolvedValue({ count: 1 });
-  const findUnique = jest.fn();
   const findFirst = jest.fn();
   const findMany = jest.fn();
   const updateContact = jest.fn();
@@ -29,7 +28,6 @@ function setup() {
   const repository = new PrismaStudentApplicationCorrectionRepository({
     $transaction: $transaction as unknown as PrismaClient["$transaction"],
     studentApplicationCorrection: {
-      findUnique,
       findFirst,
       findMany,
     } as unknown as PrismaClient["studentApplicationCorrection"],
@@ -40,7 +38,6 @@ function setup() {
     coordinatorId: new UniqueEntityId(),
     fields: ["schoolName", "emergencyContact.phone"],
     reason: "Confira os dados informados.",
-    tokenHash: "token-hash",
     createdAt: new Date("2026-12-09T12:00:00Z"),
     expiresAt: new Date("2026-12-16T12:00:00Z"),
   };
@@ -69,7 +66,6 @@ function setup() {
     updateMany,
     create,
     claim,
-    findUnique,
     findFirst,
     findMany,
     updateContact,
@@ -95,7 +91,6 @@ describe("PrismaStudentApplicationCorrectionRepository", () => {
         coordinatorId: request.coordinatorId.toString(),
         fields: ["schoolName", "emergencyContact.phone"],
         reason: request.reason,
-        tokenHash: request.tokenHash,
         createdAt: request.createdAt,
         expiresAt: request.expiresAt,
       },
@@ -119,9 +114,9 @@ describe("PrismaStudentApplicationCorrectionRepository", () => {
     await expect(repository.createForPendingApplication(request)).rejects.toBe(error);
   });
 
-  it("looks up the request by hash and restores its identifiers", async () => {
-    const { repository, request, findUnique } = setup();
-    findUnique
+  it("looks up the latest open request by student and restores its identifiers", async () => {
+    const { repository, request, findFirst } = setup();
+    findFirst
       .mockResolvedValueOnce({
         ...request,
         id: request.id.toString(),
@@ -131,9 +126,25 @@ describe("PrismaStudentApplicationCorrectionRepository", () => {
       })
       .mockResolvedValueOnce(null);
 
-    await expect(repository.findByTokenHash(request.tokenHash)).resolves.toEqual({ ...request, completedAt: null });
-    expect(findUnique).toHaveBeenCalledWith({ where: { tokenHash: request.tokenHash } });
-    await expect(repository.findByTokenHash("missing")).resolves.toBeNull();
+    await expect(repository.findLatestOpenByStudentId(request.studentId.toString())).resolves.toEqual({
+      ...request,
+      completedAt: null,
+    });
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { studentId: request.studentId.toString(), completedAt: null },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: {
+        id: true,
+        studentId: true,
+        coordinatorId: true,
+        fields: true,
+        reason: true,
+        createdAt: true,
+        expiresAt: true,
+        completedAt: true,
+      },
+    });
+    await expect(repository.findLatestOpenByStudentId(new UniqueEntityId().toString())).resolves.toBeNull();
   });
 
   it("claims a valid request and saves the corrected records in the same transaction", async () => {

@@ -13,7 +13,7 @@ async function setup() {
   const users = new InMemoryUserRepository();
   const students = new InMemoryStudentRepository();
   const corrections = new InMemoryStudentApplicationCorrectionRepository(students, users);
-  const access = { users, students, corrections, tokens: { hashToken: (token: string) => `hash:${token}` } };
+  const access = { users, students, corrections };
   const now = new Date();
   const user = User.create(
     {
@@ -39,16 +39,15 @@ async function setup() {
   );
   await users.add(user);
   await students.add(student);
-  const token = "correction";
-  const tokenHash = access.tokens.hashToken(token);
+  const userId = user.id.toString();
+  const requestId = new UniqueEntityId();
   const expiresAt = new Date(now.getTime() + 60_000);
   await corrections.createForPendingApplication({
-    id: new UniqueEntityId(),
+    id: requestId,
     studentId: user.id,
     coordinatorId: new UniqueEntityId(),
     fields,
     reason: "Confira os dados informados.",
-    tokenHash,
     createdAt: now,
     expiresAt,
   });
@@ -59,24 +58,28 @@ async function setup() {
     corrections,
     user,
     student,
-    token,
-    tokenHash,
+    userId,
+    requestId,
+    now,
     expiresAt,
     fields,
   };
 }
 
 describe("ViewStudentApplicationCorrectionUseCase", () => {
-  it("rejects a valid correction token after account deactivation", async () => {
-    const { users, user, token, view } = await setup();
+  it("rejects an inactive student account", async () => {
+    const { users, user, userId, view } = await setup();
     user.deactivate(new Date());
     await users.save(user);
-    await expect(view.execute({ token })).rejects.toThrow(StudentApplicationCorrectionUnavailableError);
+    await expect(view.execute({ userId })).rejects.toMatchObject({ statusCode: 401 });
   });
 
-  it("returns the previous form values and allowed fields without consuming the token", async () => {
-    const { view, token, student, user, fields, expiresAt } = await setup();
+  it("returns the previous form values and allowed fields without completing the request", async () => {
+    const { view, userId, student, user, fields, expiresAt, requestId, now } = await setup();
     const expected = {
+      correctionRequestId: requestId.toString(),
+      requestedAt: now,
+      reason: "Confira os dados informados.",
       fields,
       expiresAt,
       form: {
@@ -84,47 +87,60 @@ describe("ViewStudentApplicationCorrectionUseCase", () => {
         emergencyContact: { phone: student.emergencyContact.phone.value },
       },
     };
-    await expect(view.execute({ token })).resolves.toEqual(expected);
-    await expect(view.execute({ token })).resolves.toEqual(expected);
+    await expect(view.execute({ userId })).resolves.toEqual(expected);
+    await expect(view.execute({ userId })).resolves.toEqual(expected);
   });
 
-  it("rejects an unknown token", async () => {
+  it("rejects an unknown student account", async () => {
     const { view } = await setup();
-    await expect(view.execute({ token: "unknown" })).rejects.toThrow(StudentApplicationCorrectionUnavailableError);
+    await expect(view.execute({ userId: new UniqueEntityId().toString() })).rejects.toMatchObject({ statusCode: 401 });
   });
 
-  it.each(["", " \t "])("rejects a blank token (%j)", async (token) => {
-    const { view } = await setup();
-    await expect(view.execute({ token })).rejects.toThrow(StudentApplicationCorrectionUnavailableError);
+  it("does not return another student's request", async () => {
+    const { view, users } = await setup();
+    const other = User.create(
+      {
+        name: "Outro Aluno",
+        email: "other@example.com",
+        passwordHash: "hash",
+        role: UserRole.STUDENT,
+        phone: "81999998888",
+      },
+      new Date(),
+    );
+    await users.add(other);
+    await expect(view.execute({ userId: other.id.toString() })).rejects.toThrow(
+      StudentApplicationCorrectionUnavailableError,
+    );
   });
 
-  it("rejects an open token when the application is pending", async () => {
-    const { view, token, corrections, tokenHash, students, student } = await setup();
+  it("rejects an open request when the application is pending", async () => {
+    const { view, userId, corrections, students, student } = await setup();
     await students.save(student);
 
     await expect(students.findById(student.id)).resolves.toMatchObject({ approvalStatus: ApprovalStatus.PENDING });
-    await expect(corrections.findByTokenHash(tokenHash)).resolves.toMatchObject({ completedAt: null });
-    await expect(view.execute({ token })).rejects.toThrow(StudentApplicationCorrectionUnavailableError);
+    await expect(corrections.findLatestOpenByStudentId(userId)).resolves.toMatchObject({ completedAt: null });
+    await expect(view.execute({ userId })).rejects.toThrow(StudentApplicationCorrectionUnavailableError);
   });
 
-  it("rejects the token at expiration", async () => {
-    const { view, token, expiresAt } = await setup();
+  it("rejects the request at expiration", async () => {
+    const { view, userId, expiresAt } = await setup();
     const clock = jest.spyOn(Date, "now").mockReturnValue(expiresAt.getTime());
     try {
-      await expect(view.execute({ token })).rejects.toThrow(StudentApplicationCorrectionUnavailableError);
+      await expect(view.execute({ userId })).rejects.toThrow(StudentApplicationCorrectionUnavailableError);
     } finally {
       clock.mockRestore();
     }
   });
 
-  it("rejects a consumed token", async () => {
-    const { view, token, tokenHash, corrections, student, fields } = await setup();
-    const request = await corrections.findByTokenHash(tokenHash);
+  it("rejects a completed request", async () => {
+    const { view, userId, corrections, student, fields } = await setup();
+    const request = await corrections.findLatestOpenByStudentId(userId);
     if (!request) throw new Error("Expected a stored correction request");
 
     await expect(
       corrections.complete({ request, student, changedFields: new Set(fields), now: request.createdAt }),
     ).resolves.toBe(true);
-    await expect(view.execute({ token })).rejects.toThrow(StudentApplicationCorrectionUnavailableError);
+    await expect(view.execute({ userId })).rejects.toThrow(StudentApplicationCorrectionUnavailableError);
   });
 });

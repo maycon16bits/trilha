@@ -47,7 +47,6 @@ export class PrismaStudentApplicationCorrectionRepository
           coordinatorId: request.coordinatorId.toString(),
           fields: [...request.fields],
           reason: request.reason,
-          tokenHash: request.tokenHash,
           createdAt: request.createdAt,
           expiresAt: request.expiresAt,
         },
@@ -75,8 +74,21 @@ export class PrismaStudentApplicationCorrectionRepository
     });
   }
 
-  async findByTokenHash(tokenHash: string): Promise<StoredStudentApplicationCorrection | null> {
-    const row = await this.prisma.studentApplicationCorrection.findUnique({ where: { tokenHash } });
+  async findLatestOpenByStudentId(studentId: string): Promise<StoredStudentApplicationCorrection | null> {
+    const row = await this.prisma.studentApplicationCorrection.findFirst({
+      where: { studentId, completedAt: null },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: {
+        id: true,
+        studentId: true,
+        coordinatorId: true,
+        fields: true,
+        reason: true,
+        createdAt: true,
+        expiresAt: true,
+        completedAt: true,
+      },
+    });
     return (
       row && {
         ...row,

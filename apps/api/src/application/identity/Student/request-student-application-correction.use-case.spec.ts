@@ -39,9 +39,8 @@ async function setup() {
   await users.add(coordinator);
   await students.add(student);
 
-  const tokens = { generateToken: () => "token", hashToken: () => "hash" };
   return {
-    useCase: new RequestStudentApplicationCorrectionUseCase(users, students, corrections, tokens),
+    useCase: new RequestStudentApplicationCorrectionUseCase(users, students, corrections),
     coordinator,
     student,
     users,
@@ -57,17 +56,19 @@ async function setup() {
 }
 
 describe("RequestStudentApplicationCorrectionUseCase", () => {
-  it("stores the trimmed reason, selected fields and token hash", async () => {
+  it("stores the trimmed reason, selected fields without generating a token", async () => {
     const { useCase, corrections, students, student, input } = await setup();
     const fields = ["name", "emergencyContact.phone"];
     const result = await useCase.execute({ ...input, fields });
 
-    expect(result).toMatchObject({ approvalStatus: ApprovalStatus.CORRECTION_REQUESTED, token: "token" });
+    expect(result).toMatchObject({ approvalStatus: ApprovalStatus.CORRECTION_REQUESTED });
     expect((await students.findById(student.id))?.approvalStatus).toBe(ApprovalStatus.CORRECTION_REQUESTED);
     expect(corrections.items).toHaveLength(1);
     const request = corrections.items[0]!;
-    expect(request).toMatchObject({ fields, reason: "Confira o nome e o telefone.", tokenHash: "hash" });
-    expect(request).not.toHaveProperty("token");
+    expect(request).toMatchObject({ fields, reason: "Confira o nome e o telefone." });
+    expect(request).not.toHaveProperty("tokenHash");
+    expect(result).not.toHaveProperty("token");
+    expect(result.correctionRequestId).toBe(request.id.toString());
     expect(request.expiresAt.getTime() - request.createdAt.getTime()).toBe(7 * 24 * 60 * 60 * 1000);
   });
 

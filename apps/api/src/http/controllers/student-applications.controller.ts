@@ -1,17 +1,6 @@
 import { IsString, MaxLength } from "class-validator";
 import type { Request } from "express";
-import {
-  Body,
-  CurrentUser,
-  Get,
-  Header,
-  HeaderParam,
-  HttpCode,
-  JsonController,
-  Param,
-  Post,
-  Req,
-} from "routing-controllers";
+import { Body, CurrentUser, Get, Header, HttpCode, JsonController, Param, Post, Req } from "routing-controllers";
 import { Service } from "typedi";
 import {
   ApproveStudentApplicationUseCase,
@@ -27,10 +16,6 @@ import { BadRequestError } from "../../domain/errors/bad-request.error";
 import { UserRole } from "../../domain/identity/enums";
 import type { RejectStudentApplicationDto } from "../dtos/reject-student-application.dto";
 import { Authenticated, type AuthenticatedUser } from "../middleware/authentication.middleware";
-
-function correctionToken(authorization?: string): string {
-  return /^Bearer ([^\s]+)$/i.exec(authorization ?? "")?.[1] ?? "";
-}
 
 function readQueryString(query: Request["query"], name: string): string | undefined {
   const value = query[name];
@@ -57,6 +42,7 @@ export class StudentApplicationsController {
   constructor(
     private readonly listApplications: ListStudentApplicationsUseCase,
     private readonly viewApplication: ViewStudentApplicationUseCase,
+    private readonly viewMyApplication: ViewMyStudentApplicationUseCase,
     private readonly approveApplication: ApproveStudentApplicationUseCase,
     private readonly rejectApplication: RejectStudentApplicationUseCase,
     private readonly requestCorrection: RequestStudentApplicationCorrectionUseCase,
@@ -93,6 +79,13 @@ export class StudentApplicationsController {
       page: readQueryInteger(query, "page"),
       limit: readQueryInteger(query, "limit"),
     });
+  }
+
+  @Get("/me")
+  @Authenticated(UserRole.STUDENT)
+  @Header("Cache-Control", "no-store")
+  viewMe(@CurrentUser({ required: true }) user: AuthenticatedUser) {
+    return this.viewMyApplication.execute({ userId: user.id });
   }
 
   @Get("/:studentId")
@@ -138,17 +131,23 @@ export class StudentApplicationsController {
   }
 
   @Get("/correction/form")
+  @Authenticated(UserRole.STUDENT)
   @Header("Cache-Control", "no-store")
-  viewApplicationCorrection(@HeaderParam("authorization") authorization?: string) {
-    return this.viewCorrection.execute({ token: correctionToken(authorization) });
+  viewApplicationCorrection(@CurrentUser({ required: true }) user: AuthenticatedUser) {
+    return this.viewCorrection.execute({ userId: user.id });
   }
 
   @Post("/correction/submit")
+  @Authenticated(UserRole.STUDENT)
   @Header("Cache-Control", "no-store")
   submitApplicationCorrection(
-    @HeaderParam("authorization") authorization?: string,
-    @Body() body?: { changes?: unknown },
+    @CurrentUser({ required: true }) user: AuthenticatedUser,
+    @Body() body?: { correctionRequestId?: unknown; changes?: unknown },
   ) {
-    return this.submitCorrection.execute({ token: correctionToken(authorization), changes: body?.changes });
+    return this.submitCorrection.execute({
+      userId: user.id,
+      correctionRequestId: body?.correctionRequestId,
+      changes: body?.changes,
+    });
   }
 }

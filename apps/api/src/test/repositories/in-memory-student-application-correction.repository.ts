@@ -41,12 +41,12 @@ export class InMemoryStudentApplicationCorrectionRepository
     return true;
   }
 
-  private latestRequests(ids: readonly string[]) {
+  private latestRequests(ids: readonly string[], onlyOpen = false) {
     const selected = new Set(ids);
     const latest = new Map<string, StoredStudentApplicationCorrection>();
     for (const request of this.requests) {
       const studentId = request.studentId.toString();
-      if (!selected.has(studentId)) continue;
+      if (!selected.has(studentId) || (onlyOpen && request.completedAt)) continue;
 
       const current = latest.get(studentId);
       if (
@@ -77,8 +77,8 @@ export class InMemoryStudentApplicationCorrectionRepository
     }));
   }
 
-  async findByTokenHash(tokenHash: string): Promise<StoredStudentApplicationCorrection | null> {
-    const request = this.requests.find((item) => item.tokenHash === tokenHash);
+  async findLatestOpenByStudentId(studentId: string): Promise<StoredStudentApplicationCorrection | null> {
+    const request = this.latestRequests([studentId], true).get(studentId);
     if (!request) return null;
     return { ...this.copy(request), completedAt: request.completedAt && new Date(request.completedAt) };
   }

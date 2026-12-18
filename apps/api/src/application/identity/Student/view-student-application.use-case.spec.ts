@@ -91,7 +91,7 @@ describe("ViewStudentApplicationUseCase", () => {
       coordinatorId: coordinator.id,
       fields: ["name"] as const,
       reason: "Confira o nome.",
-      tokenHash: "first",
+
       createdAt: now,
       expiresAt: new Date("2026-12-15T12:00:00Z"),
     };
@@ -100,7 +100,7 @@ describe("ViewStudentApplicationUseCase", () => {
       id: new UniqueEntityId(),
       fields: ["schoolName", "emergencyContact.phone"] as const,
       reason: "Confira a escola e o telefone.",
-      tokenHash: "latest",
+
       createdAt: new Date("2026-12-09T12:00:00Z"),
     };
     for (const request of [first, latest]) {

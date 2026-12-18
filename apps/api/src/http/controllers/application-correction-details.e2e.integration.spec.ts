@@ -11,7 +11,6 @@ import { createPrismaClient } from "../../infrastructure/database/prisma";
 import { PrismaStudentApplicationCorrectionRepository } from "../../infrastructure/database/repositories/prisma-student-application-correction.repository";
 import { PrismaStudentRepository } from "../../infrastructure/database/repositories/prisma-student.repository";
 import { PrismaUserRepository } from "../../infrastructure/database/repositories/prisma-user.repository";
-import { CryptoService } from "../../infrastructure/security/crypto.service";
 import { JwtAccessTokenService } from "../../infrastructure/security/jwt-access-token.service";
 import { createStudentApplicationsTestApp } from "../../test/create-student-applications-test-app";
 
@@ -41,7 +40,7 @@ describe("Student application correction details", () => {
       services: [
         {
           id: RequestStudentApplicationCorrectionUseCase,
-          value: new RequestStudentApplicationCorrectionUseCase(users, students, corrections, new CryptoService()),
+          value: new RequestStudentApplicationCorrectionUseCase(users, students, corrections),
         },
         { id: ViewStudentApplicationUseCase, value: new ViewStudentApplicationUseCase(users, students, corrections) },
       ],

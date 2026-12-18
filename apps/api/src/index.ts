@@ -5,6 +5,7 @@ import {
   CORRECTION_ACCESS,
   CRYPTO_SERVICE,
   INVITATION_REPOSITORY,
+  INVITATION_TOKEN_CIPHER,
   SEVEN_DAYS_IN_MS,
   STAFF_PROFILE_REPOSITORY,
   STUDENT_APPLICATION_CORRECTION_REPOSITORY,
@@ -24,8 +25,10 @@ import { JwtAccessTokenService } from "./infrastructure/security/jwt-access-toke
 import { createApp } from "./app";
 import { loadEnv } from "./infrastructure/config/env";
 import { createPrismaClient } from "./infrastructure/database/prisma";
+import { InvitationTokenCipherService } from "./infrastructure/security/invitation-token-cipher.service";
 
 const env = loadEnv();
+const invitationCipher = InvitationTokenCipherService.fromEnv(process.env);
 const prisma = createPrismaClient(env.DATABASE_URL);
 const accessTokens = new JwtAccessTokenService(Buffer.from(env.JWT_SECRET, "hex"));
 const app = createApp({
@@ -41,13 +44,13 @@ const app = createApp({
     { id: STUDENT_REGISTRATION_REPOSITORY, type: PrismaStudentRegistrationRepository },
     { id: STUDENT_APPLICATION_CORRECTION_REPOSITORY, type: PrismaStudentApplicationCorrectionRepository },
     { id: CRYPTO_SERVICE, type: CryptoService },
+    { id: INVITATION_TOKEN_CIPHER, value: invitationCipher },
     {
       id: CORRECTION_ACCESS,
       factory: (container: ContainerInstance) => ({
         users: container.get(USER_REPOSITORY),
         students: container.get(STUDENT_REPOSITORY),
         corrections: container.get(STUDENT_APPLICATION_CORRECTION_REPOSITORY),
-        tokens: container.get(CRYPTO_SERVICE),
       }),
     },
   ],

@@ -1,3 +1,5 @@
+import { UnauthorizedError } from "../../../domain/errors/unauthorized.error";
+import { UniqueEntityId } from "../../../domain/shared/unique-entity-id";
 import { BaseError } from "../../../domain/errors/base.error";
 import { ApprovalStatus, UserRole, UserStatus } from "../../../domain/identity/enums";
 import type { StudentRepository, UserRepository } from "../../../domain/identity/repositories";
@@ -12,7 +14,7 @@ export interface StoredStudentApplicationCorrection extends StudentApplicationCo
 }
 
 export interface StudentApplicationCorrectionReader {
-  findByTokenHash(tokenHash: string): Promise<StoredStudentApplicationCorrection | null>;
+  findLatestOpenByStudentId(studentId: string): Promise<StoredStudentApplicationCorrection | null>;
 }
 
 export interface CompleteStudentApplicationCorrection {
@@ -34,6 +36,22 @@ export interface StudentApplicationCorrectionSummaryReader {
   findLatestByStudentIds(ids: readonly string[]): Promise<StudentApplicationCorrectionSummary[]>;
 }
 
+export function getStudentApplicationDisplayStatus(
+  approvalStatus: ApprovalStatus,
+  correction: Pick<StudentApplicationCorrectionSummary, "completedAt" | "expiresAt"> | null | undefined,
+  now: Date,
+): ApprovalStatus | "CORRECTION_EXPIRED" {
+  if (
+    approvalStatus === ApprovalStatus.CORRECTION_REQUESTED &&
+    correction &&
+    !correction.completedAt &&
+    correction.expiresAt <= now
+  ) {
+    return "CORRECTION_EXPIRED";
+  }
+  return approvalStatus;
+}
+
 export type StudentApplicationCorrectionDetails = Pick<
   StoredStudentApplicationCorrection,
   "fields" | "reason" | "createdAt" | "expiresAt" | "completedAt"
@@ -51,31 +69,28 @@ export interface CorrectionAccess {
   users: Pick<UserRepository, "findById">;
   students: Pick<StudentRepository, "findById">;
   corrections: StudentApplicationCorrectionReader;
-  tokens: { hashToken(token: string): string };
 }
 
 export class StudentApplicationCorrectionUnavailableError extends BaseError {
   constructor() {
-    super("Link de correção inválido ou indisponível", 410, "STUDENT_APPLICATION_CORRECTION_UNAVAILABLE");
+    super("Solicitação de correção indisponível", 410, "STUDENT_APPLICATION_CORRECTION_UNAVAILABLE");
   }
 }
 
-export async function loadCorrection(access: CorrectionAccess, token: string) {
-  if (typeof token !== "string" || token.trim().length === 0) throw new StudentApplicationCorrectionUnavailableError();
+export async function loadCorrection(access: CorrectionAccess, userId: string) {
+  const id = new UniqueEntityId(userId);
+  const user = await access.users.findById(id);
+  if (user?.role !== UserRole.STUDENT || user.status !== UserStatus.ACTIVE) {
+    throw new UnauthorizedError("Apenas alunos com conta ativa podem responder a correções");
+  }
 
-  const request = await access.corrections.findByTokenHash(access.tokens.hashToken(token));
-  if (!request || request.completedAt || request.expiresAt.getTime() <= Date.now())
+  const student = await access.students.findById(id);
+  if (student?.approvalStatus !== ApprovalStatus.CORRECTION_REQUESTED) {
     throw new StudentApplicationCorrectionUnavailableError();
+  }
 
-  const [user, student] = await Promise.all([
-    access.users.findById(request.studentId),
-    access.students.findById(request.studentId),
-  ]);
-  if (
-    user?.role !== UserRole.STUDENT ||
-    user.status !== UserStatus.ACTIVE ||
-    student?.approvalStatus !== ApprovalStatus.CORRECTION_REQUESTED
-  ) {
+  const request = await access.corrections.findLatestOpenByStudentId(id.toString());
+  if (!request || !request.studentId.equals(id) || request.completedAt || request.expiresAt.getTime() <= Date.now()) {
     throw new StudentApplicationCorrectionUnavailableError();
   }
 

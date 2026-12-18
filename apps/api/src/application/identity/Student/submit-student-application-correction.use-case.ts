@@ -1,4 +1,7 @@
 import { Inject, Service } from "typedi";
+import { BadRequestError } from "../../../domain/errors/bad-request.error";
+import { ConflictError } from "../../../domain/errors/conflict.error";
+import { UniqueEntityId } from "../../../domain/shared/unique-entity-id";
 import { CORRECTION_ACCESS } from "../../tokens";
 import { InvalidStudentError } from "../../../domain/errors/invalid-student.error";
 import { EmergencyContact } from "../../../domain/identity/entities/emergency-contact.entity";
@@ -51,8 +54,24 @@ export class SubmitStudentApplicationCorrectionUseCase {
     private readonly access: CorrectionAccess & { corrections: StudentApplicationCorrectionWriter },
   ) {}
 
-  async execute({ token, changes }: { token: string; changes: unknown }) {
-    const { request, user, student } = await loadCorrection(this.access, token);
+  async execute({
+    userId,
+    correctionRequestId,
+    changes,
+  }: {
+    userId: string;
+    correctionRequestId: unknown;
+    changes: unknown;
+  }) {
+    const { request, user, student } = await loadCorrection(this.access, userId);
+    if (typeof correctionRequestId !== "string")
+      throw new BadRequestError("Informe o identificador da solicitação de correção");
+    if (!request.id.equals(new UniqueEntityId(correctionRequestId))) {
+      throw new ConflictError(
+        "A solicitação de correção mudou. Consulte o formulário novamente.",
+        "STALE_CORRECTION_REQUEST",
+      );
+    }
     const { changedFields, values } = this.parseAllowedChanges(changes, request.fields);
     const now = new Date();
     const validated = this.validateCorrectedStudent(student, values, now);

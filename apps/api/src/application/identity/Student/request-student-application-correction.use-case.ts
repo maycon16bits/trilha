@@ -3,7 +3,6 @@ import {
   USER_REPOSITORY,
   STUDENT_REPOSITORY,
   STUDENT_APPLICATION_CORRECTION_REPOSITORY,
-  CRYPTO_SERVICE,
   STUDENT_APPLICATION_VALIDITY,
   SEVEN_DAYS_IN_MS,
 } from "../../tokens";
@@ -44,18 +43,12 @@ export interface StudentApplicationCorrectionRequest {
   coordinatorId: UniqueEntityId;
   fields: readonly StudentApplicationCorrectionField[];
   reason: string | null;
-  tokenHash: string;
   createdAt: Date;
   expiresAt: Date;
 }
 
 export interface StudentApplicationCorrectionRequestRepository {
   createForPendingApplication(request: StudentApplicationCorrectionRequest): Promise<boolean>;
-}
-
-interface CorrectionTokenService {
-  generateToken(): string;
-  hashToken(token: string): string;
 }
 
 function isCorrectableField(field: unknown): field is StudentApplicationCorrectionField {
@@ -69,7 +62,6 @@ export class RequestStudentApplicationCorrectionUseCase {
     @Inject(STUDENT_REPOSITORY) private readonly students: Pick<StudentRepository, "findById">,
     @Inject(STUDENT_APPLICATION_CORRECTION_REPOSITORY)
     private readonly corrections: StudentApplicationCorrectionRequestRepository,
-    @Inject(CRYPTO_SERVICE) private readonly tokens: CorrectionTokenService,
     @Inject(STUDENT_APPLICATION_VALIDITY) private readonly validityInMs = SEVEN_DAYS_IN_MS,
   ) {}
 
@@ -104,7 +96,6 @@ export class RequestStudentApplicationCorrectionUseCase {
       throw new InvalidStudentError("Informe o motivo da solicitação de correção");
     }
 
-    const token = this.tokens.generateToken();
     const now = new Date();
     const request: StudentApplicationCorrectionRequest = {
       id: new UniqueEntityId(),
@@ -112,7 +103,6 @@ export class RequestStudentApplicationCorrectionUseCase {
       coordinatorId: actorId,
       fields: [...selectedFields],
       reason: reason.trim(),
-      tokenHash: this.tokens.hashToken(token),
       createdAt: now,
       expiresAt: new Date(now.getTime() + this.validityInMs),
     };
@@ -125,7 +115,6 @@ export class RequestStudentApplicationCorrectionUseCase {
       correctionRequestId: request.id.toString(),
       studentId: student.id.toString(),
       approvalStatus: ApprovalStatus.CORRECTION_REQUESTED,
-      token,
       expiresAt: request.expiresAt,
     };
   }

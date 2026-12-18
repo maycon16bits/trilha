@@ -6,8 +6,8 @@ import { loadCorrection, type CorrectionAccess } from "./student-application-cor
 export class ViewStudentApplicationCorrectionUseCase {
   constructor(@Inject(CORRECTION_ACCESS) private readonly access: CorrectionAccess) {}
 
-  async execute({ token }: { token: string }) {
-    const { request, user, student } = await loadCorrection(this.access, token);
+  async execute({ userId }: { userId: string }) {
+    const { request, user, student } = await loadCorrection(this.access, userId);
 
     const fields = new Set(request.fields);
     const contact = student.emergencyContact.toJSON();
@@ -16,6 +16,9 @@ export class ViewStudentApplicationCorrectionUseCase {
     );
 
     return {
+      correctionRequestId: request.id.toString(),
+      reason: request.reason,
+      requestedAt: request.createdAt,
       fields: request.fields,
       expiresAt: request.expiresAt,
       form: {

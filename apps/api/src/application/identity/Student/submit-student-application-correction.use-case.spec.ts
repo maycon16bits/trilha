@@ -15,7 +15,7 @@ async function setup(
   const users = new InMemoryUserRepository();
   const students = new InMemoryStudentRepository();
   const corrections = new InMemoryStudentApplicationCorrectionRepository(students, users);
-  const access = { users, students, corrections, tokens: { hashToken: (token: string) => `hash:${token}` } };
+  const access = { users, students, corrections };
   const now = new Date();
   const user = User.create(
     {
@@ -41,16 +41,16 @@ async function setup(
   );
   await users.add(user);
   await students.add(student);
-  const token = "correction";
-  const tokenHash = access.tokens.hashToken(token);
+  const userId = user.id.toString();
+  const correctionRequestId = new UniqueEntityId().toString();
+  const identity = { userId, correctionRequestId };
   const expiresAt = new Date(now.getTime() + 60_000);
   await corrections.createForPendingApplication({
-    id: new UniqueEntityId(),
+    id: new UniqueEntityId(correctionRequestId),
     studentId: user.id,
     coordinatorId: new UniqueEntityId(),
     fields,
     reason: "Confira os dados informados.",
-    tokenHash,
     createdAt: now,
     expiresAt,
   });
@@ -61,23 +61,22 @@ async function setup(
     corrections,
     user,
     student,
-    token,
-    tokenHash,
+    identity,
     expiresAt,
   };
 }
 
 describe("SubmitStudentApplicationCorrectionUseCase", () => {
-  it("rejects a valid correction token after account deactivation", async () => {
-    const { users, user, token, submit } = await setup();
+  it("rejects an inactive student account", async () => {
+    const { users, user, identity, submit } = await setup();
     user.deactivate(new Date());
     await users.save(user);
-    await expect(submit.execute({ token, changes: {} })).rejects.toThrow(StudentApplicationCorrectionUnavailableError);
+    await expect(submit.execute({ ...identity, changes: {} })).rejects.toMatchObject({ statusCode: 401 });
   });
 
-  it("updates allowed fields across records, keeps other fields and consumes the token", async () => {
-    const { submit, users, students, corrections, user, student, token, tokenHash } = await setup();
-    const input = { token, changes: { name: " Ana   Silva ", "emergencyContact.phone": "81977776666" } };
+  it("updates allowed fields across records, keeps other fields and completes the request", async () => {
+    const { submit, users, students, corrections, user, student, identity } = await setup();
+    const input = { ...identity, changes: { name: " Ana   Silva ", "emergencyContact.phone": "81977776666" } };
     await expect(submit.execute(input)).resolves.toEqual({
       studentId: user.id.toString(),
       approvalStatus: ApprovalStatus.PENDING,
@@ -96,15 +95,17 @@ describe("SubmitStudentApplicationCorrectionUseCase", () => {
       phone: "81977776666",
     });
     expect(corrected?.schoolName).toBe(student.schoolName);
-    await expect(corrections.findByTokenHash(tokenHash)).resolves.toMatchObject({ completedAt: expect.any(Date) });
+    await expect(corrections.findLatestByStudentId(identity.userId)).resolves.toMatchObject({
+      completedAt: expect.any(Date),
+    });
     await expect(submit.execute(input)).rejects.toThrow(StudentApplicationCorrectionUnavailableError);
   });
 
-  it("rejects the token at expiration", async () => {
-    const { submit, token, expiresAt } = await setup();
+  it("rejects the request at expiration", async () => {
+    const { submit, identity, expiresAt } = await setup();
     const clock = jest.spyOn(Date, "now").mockReturnValue(expiresAt.getTime());
     try {
-      await expect(submit.execute({ token, changes: { name: "Ana Silva" } })).rejects.toThrow(
+      await expect(submit.execute({ ...identity, changes: { name: "Ana Silva" } })).rejects.toThrow(
         StudentApplicationCorrectionUnavailableError,
       );
     } finally {
@@ -113,12 +114,12 @@ describe("SubmitStudentApplicationCorrectionUseCase", () => {
   });
 
   it("rejects the entire patch if a nested field was not allowed", async () => {
-    const { submit, token, users, user, corrections, tokenHash } = await setup();
+    const { submit, identity, users, user, corrections } = await setup();
     await expect(
-      submit.execute({ token, changes: { name: "Ana Silva", "emergencyContact.name": "Another Name" } }),
+      submit.execute({ ...identity, changes: { name: "Ana Silva", "emergencyContact.name": "Another Name" } }),
     ).rejects.toMatchObject({ code: "INVALID_STUDENT" });
     expect((await users.findById(user.id))?.name).toBe(user.name);
-    await expect(corrections.findByTokenHash(tokenHash)).resolves.toMatchObject({ completedAt: null });
+    await expect(corrections.findLatestByStudentId(identity.userId)).resolves.toMatchObject({ completedAt: null });
   });
 
   it.each([
@@ -129,35 +130,93 @@ describe("SubmitStudentApplicationCorrectionUseCase", () => {
     { schoolSituation: "UNKNOWN" },
     { schoolType: "UNKNOWN" },
     { "emergencyContact.isGuardian": "false" },
-  ])("rejects invalid corrections %j and keeps the token available", async (changes) => {
+  ])("rejects invalid corrections %j and keeps the request open", async (changes) => {
     const [field] = Object.keys(changes) as (typeof STUDENT_APPLICATION_CORRECTION_FIELDS)[number][];
-    const { submit, corrections, tokenHash, token } = await setup([field!]);
-    await expect(submit.execute({ token, changes })).rejects.toThrow();
-    await expect(corrections.findByTokenHash(tokenHash)).resolves.toMatchObject({ completedAt: null });
+    const { submit, corrections, identity } = await setup([field!]);
+    await expect(submit.execute({ ...identity, changes })).rejects.toThrow();
+    await expect(corrections.findLatestByStudentId(identity.userId)).resolves.toMatchObject({ completedAt: null });
   });
 
-  it("reports missing fields and accepts a complete retry with the same token", async () => {
-    const { submit, corrections, tokenHash, token, student, students } = await setup();
-    await expect(submit.execute({ token, changes: {} })).rejects.toMatchObject({
+  it("reports missing fields and accepts a complete retry with the same request", async () => {
+    const { submit, corrections, identity, student, students } = await setup();
+    await expect(submit.execute({ ...identity, changes: {} })).rejects.toMatchObject({
       code: "INVALID_STUDENT",
       details: { missingFields: ["name", "emergencyContact.phone"] },
     });
-    await expect(submit.execute({ token, changes: { name: "Maria Silva" } })).rejects.toMatchObject({
+    await expect(submit.execute({ ...identity, changes: { name: "Maria Silva" } })).rejects.toMatchObject({
       code: "INVALID_STUDENT",
       details: { missingFields: ["emergencyContact.phone"] },
     });
-    await expect(corrections.findByTokenHash(tokenHash)).resolves.toMatchObject({ completedAt: null });
+    await expect(corrections.findLatestByStudentId(identity.userId)).resolves.toMatchObject({ completedAt: null });
     expect((await students.findById(student.id))?.approvalStatus).toBe(ApprovalStatus.CORRECTION_REQUESTED);
     await expect(
-      submit.execute({ token, changes: { name: "Maria Silva", "emergencyContact.phone": "81977776666" } }),
+      submit.execute({ ...identity, changes: { name: "Maria Silva", "emergencyContact.phone": "81977776666" } }),
     ).resolves.toMatchObject({ approvalStatus: ApprovalStatus.PENDING });
-    await expect(corrections.findByTokenHash(tokenHash)).resolves.toMatchObject({ completedAt: expect.any(Date) });
+    await expect(corrections.findLatestByStudentId(identity.userId)).resolves.toMatchObject({
+      completedAt: expect.any(Date),
+    });
+  });
+
+  it("rejects an obsolete or foreign correction request identifier without completing the current request", async () => {
+    const { submit, identity, corrections } = await setup();
+    await expect(
+      submit.execute({
+        ...identity,
+        correctionRequestId: new UniqueEntityId().toString(),
+        changes: { name: "Ana Silva", "emergencyContact.phone": "81977776666" },
+      }),
+    ).rejects.toMatchObject({ code: "STALE_CORRECTION_REQUEST" });
+    await expect(corrections.findLatestByStudentId(identity.userId)).resolves.toMatchObject({ completedAt: null });
+  });
+
+  it("requires the correction request identifier", async () => {
+    const { submit, identity } = await setup();
+    await expect(submit.execute({ ...identity, correctionRequestId: undefined, changes: {} })).rejects.toMatchObject({
+      statusCode: 400,
+    });
+  });
+
+  it("rejects an old form even when the student has a new request for the same fields", async () => {
+    const { submit, identity, corrections } = await setup();
+    const first = await corrections.findLatestOpenByStudentId(identity.userId);
+    if (!first) throw new Error("Expected an open correction request");
+    const changes = { name: "Ana Silva", "emergencyContact.phone": "81977776666" };
+    await submit.execute({ ...identity, changes });
+
+    const nextId = new UniqueEntityId();
+    await expect(
+      corrections.createForPendingApplication({
+        ...first,
+        id: nextId,
+        createdAt: new Date(),
+        expiresAt: new Date(Date.now() + 60_000),
+      }),
+    ).resolves.toBe(true);
+    await expect(submit.execute({ ...identity, changes })).rejects.toMatchObject({ code: "STALE_CORRECTION_REQUEST" });
+    await expect(
+      submit.execute({ ...identity, correctionRequestId: nextId.toString(), changes }),
+    ).resolves.toMatchObject({
+      approvalStatus: ApprovalStatus.PENDING,
+    });
+  });
+
+  it("accepts only one concurrent submission for the same request", async () => {
+    const { submit, identity, users, user, students } = await setup();
+    const results = await Promise.allSettled([
+      submit.execute({ ...identity, changes: { name: "Ana Silva", "emergencyContact.phone": "81977776666" } }),
+      submit.execute({ ...identity, changes: { name: "Paula Silva", "emergencyContact.phone": "81977776666" } }),
+    ]);
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect((await users.findById(user.id))?.name).toBe(
+      results[0]?.status === "fulfilled" ? "Ana Silva" : "Paula Silva",
+    );
+    expect((await students.findById(user.id))?.approvalStatus).toBe(ApprovalStatus.PENDING);
   });
 
   it("accepts supported enum values, an absent school type and an explicit false guardian flag", async () => {
-    const { submit, token, students, student } = await setup(STUDENT_APPLICATION_CORRECTION_FIELDS);
+    const { submit, identity, students, student } = await setup(STUDENT_APPLICATION_CORRECTION_FIELDS);
     await submit.execute({
-      token,
+      ...identity,
       changes: {
         name: "Maria Silva",
         birthDate: "2008-02-29",
