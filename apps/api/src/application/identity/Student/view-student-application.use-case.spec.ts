@@ -1,4 +1,5 @@
-import { Invitation } from "../../../domain/identity/entities/invitation.entity";
+import { InMemoryStudentApplicationCorrectionRepository } from "../../../test/repositories/in-memory-student-application-correction.repository";
+import { InMemoryStudentRepository } from "../../../test/repositories/in-memory-student.repository";
 import { Student } from "../../../domain/identity/entities/student.entity";
 import { User } from "../../../domain/identity/entities/user.entity";
 import {
@@ -10,8 +11,6 @@ import {
   UserStatus,
 } from "../../../domain/identity/enums";
 import { UniqueEntityId } from "../../../domain/shared/unique-entity-id";
-import { InMemoryInvitationRepository } from "../../../test/repositories/in-memory-invitation.repository";
-import { InMemoryStudentRegistrationRepository } from "../../../test/repositories/in-memory-student-registration.repository";
 import { InMemoryUserRepository } from "../../../test/repositories/in-memory-user.repository";
 import { ViewStudentApplicationUseCase } from "./view-student-application.use-case";
 
@@ -25,9 +24,9 @@ function createUser(role: UserRole, email: string, name = "Maria Silva") {
 
 async function setup() {
   const users = new InMemoryUserRepository();
-  const invitations = new InMemoryInvitationRepository();
-  const students = new InMemoryStudentRegistrationRepository(users, invitations);
-  const useCase = new ViewStudentApplicationUseCase(users, students);
+  const students = new InMemoryStudentRepository();
+  const corrections = new InMemoryStudentApplicationCorrectionRepository(students);
+  const useCase = new ViewStudentApplicationUseCase(users, students, corrections);
   const coordinator = createUser(UserRole.COORDINATOR, "coordinator@example.com");
   const applicant = createUser(UserRole.STUDENT, "student@example.com");
   const student = Student.create(
@@ -42,25 +41,12 @@ async function setup() {
     },
     now,
   );
-  const invitation = Invitation.create(
-    {
-      role: UserRole.STUDENT,
-      email: applicant.email,
-      phone: applicant.phone,
-      tokenHash: "a".repeat(64),
-      invitedBy: coordinator.id,
-      expiresAt: new Date("2026-12-09T12:00:00Z"),
-    },
-    now,
-  );
-
   await users.add(coordinator);
-  await invitations.add(invitation);
-  invitation.accept(applicant.id, now);
-  await students.save(applicant, student, invitation);
+  await users.add(applicant);
+  await students.add(student);
 
   const input = { coordinatorId: coordinator.id.toString(), studentId: applicant.id.toString() };
-  return { users, students, useCase, coordinator, input };
+  return { users, students, corrections, student, useCase, coordinator, input };
 }
 
 describe("ViewStudentApplicationUseCase", () => {
@@ -69,6 +55,7 @@ describe("ViewStudentApplicationUseCase", () => {
 
     const result = await useCase.execute(input);
 
+    expect(result.correction).toBeNull();
     expect(result.user).toEqual({
       id: input.studentId,
       name: "Maria Silva",
@@ -94,6 +81,46 @@ describe("ViewStudentApplicationUseCase", () => {
       updatedAt: now,
     });
     expect(result.user).not.toHaveProperty("passwordHash");
+  });
+
+  it("returns only the latest correction with its reason and fields, even after completion", async () => {
+    const { corrections, student, coordinator, useCase, input } = await setup();
+    const first = {
+      id: new UniqueEntityId(),
+      studentId: student.id,
+      coordinatorId: coordinator.id,
+      fields: ["name"] as const,
+      reason: "Confira o nome.",
+      tokenHash: "first",
+      createdAt: now,
+      expiresAt: new Date("2026-12-15T12:00:00Z"),
+    };
+    const latest = {
+      ...first,
+      id: new UniqueEntityId(),
+      fields: ["schoolName", "emergencyContact.phone"] as const,
+      reason: "Confira a escola e o telefone.",
+      tokenHash: "latest",
+      createdAt: new Date("2026-12-09T12:00:00Z"),
+    };
+    for (const request of [first, latest]) {
+      await corrections.createForPendingApplication(request);
+      await corrections.complete({
+        request: { ...request, completedAt: null },
+        student,
+        changedFields: new Set(request.fields),
+        now: new Date(request.createdAt.getTime() + 1000),
+      });
+    }
+
+    const result = await useCase.execute(input);
+    expect(result.correction).toEqual({
+      fields: latest.fields,
+      reason: latest.reason,
+      requestedAt: latest.createdAt,
+      expiresAt: latest.expiresAt,
+      completedAt: new Date("2026-12-09T12:00:01Z"),
+    });
   });
 
   it.each([UserRole.TEACHER, UserRole.STUDENT])("denies access to a %s", async (role) => {

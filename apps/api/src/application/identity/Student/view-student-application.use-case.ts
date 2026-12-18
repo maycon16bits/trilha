@@ -1,5 +1,6 @@
 import { Inject, Service } from "typedi";
-import { USER_REPOSITORY, STUDENT_REPOSITORY } from "../../tokens";
+import { USER_REPOSITORY, STUDENT_REPOSITORY, STUDENT_APPLICATION_CORRECTION_REPOSITORY } from "../../tokens";
+import type { StudentApplicationCorrectionDetailsReader } from "./student-application-correction";
 import { StudentApplicationNotFoundError } from "../../../domain/errors/student-application-not-found.error";
 import { UnauthorizedError } from "../../../domain/errors/unauthorized.error";
 import { UserRole, UserStatus } from "../../../domain/identity/enums";
@@ -16,6 +17,8 @@ export class ViewStudentApplicationUseCase {
   constructor(
     @Inject(USER_REPOSITORY) private readonly users: Pick<UserRepository, "findById">,
     @Inject(STUDENT_REPOSITORY) private readonly students: Pick<StudentRepository, "findById">,
+    @Inject(STUDENT_APPLICATION_CORRECTION_REPOSITORY)
+    private readonly corrections: StudentApplicationCorrectionDetailsReader,
   ) {}
 
   async execute({ coordinatorId, studentId }: ViewStudentApplicationInput) {
@@ -35,6 +38,17 @@ export class ViewStudentApplicationUseCase {
       throw new StudentApplicationNotFoundError();
     }
 
-    return { user: user.toJSON(), student: student.toJSON() };
+    const latest = await this.corrections.findLatestByStudentId(id.toString());
+    return {
+      user: user.toJSON(),
+      student: student.toJSON(),
+      correction: latest && {
+        fields: latest.fields,
+        reason: latest.reason,
+        requestedAt: latest.createdAt,
+        expiresAt: latest.expiresAt,
+        completedAt: latest.completedAt,
+      },
+    };
   }
 }

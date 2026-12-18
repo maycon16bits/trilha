@@ -6,6 +6,8 @@ import { Student } from "../../domain/identity/entities/student.entity";
 import { User } from "../../domain/identity/entities/user.entity";
 import { EducationLevel, SchoolSituation, SchoolType, UserRole } from "../../domain/identity/enums";
 import { JwtAccessTokenService } from "../../infrastructure/security/jwt-access-token.service";
+import { InMemoryStudentApplicationCorrectionRepository } from "../../test/repositories/in-memory-student-application-correction.repository";
+import { InMemoryStudentRepository } from "../../test/repositories/in-memory-student.repository";
 import { InMemoryUserRepository } from "../../test/repositories/in-memory-user.repository";
 
 describe("GET /student-applications/:studentId", () => {
@@ -58,16 +60,15 @@ describe("GET /student-applications/:studentId", () => {
     users = new InMemoryUserRepository();
     await users.add(coordinator);
     await users.add(applicant);
+    const students = new InMemoryStudentRepository();
+    await students.add(profile);
+    const corrections = new InMemoryStudentApplicationCorrectionRepository(students);
     app = createStudentApplicationsTestApp({
       accessTokenVerifier: tokens,
       services: [
         {
           id: ViewStudentApplicationUseCase,
-          value: new ViewStudentApplicationUseCase(users, {
-            async findById(id) {
-              return profile.id.equals(id) ? profile : null;
-            },
-          }),
+          value: new ViewStudentApplicationUseCase(users, students, corrections),
         },
       ],
     });
@@ -81,6 +82,7 @@ describe("GET /student-applications/:studentId", () => {
       .expect("Cache-Control", "no-store");
 
     expect(response.body).toEqual({
+      correction: null,
       user: {
         id: applicant.id.toString(),
         name: "Maria Silva",
