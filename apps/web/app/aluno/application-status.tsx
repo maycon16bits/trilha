@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { statuses } from "../candidaturas/filters";
 import { correctionFields, type CorrectionField } from "../candidaturas/decision";
 
@@ -62,6 +63,10 @@ export function ApplicationStatus({ application }: { application: MyApplication 
       <h2>{title}</h2>
       <p>{description}</p>
 
+      {status === "PENDING" && correction?.completedAt && (
+        <p className="notice" role="status">Seus dados corrigidos foram enviados para uma nova análise.</p>
+      )}
+
       {status === "REJECTED" && (
         <section className="student-status-details">
           <h3>Motivo da rejeição</h3>
@@ -82,7 +87,9 @@ export function ApplicationStatus({ application }: { application: MyApplication 
             <div><dt>Prazo de correção</dt><dd>{dateFormat.format(new Date(correction.expiresAt))}</dd></div>
           </dl>
           {status === "CORRECTION_REQUESTED" && (
-            <p className="notice">O envio de correções por esta tela será habilitado em uma próxima etapa.</p>
+            <Link className="student-correction-link primary" href="/aluno/correcao" prefetch={false}>
+              Corrigir meus dados
+            </Link>
           )}
         </section>
       )}
