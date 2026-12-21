@@ -3,6 +3,7 @@ import {
   AcceptStudentInvitationUseCase,
   ViewStudentInvitationUseCase,
   ReissueStudentInvitationUseCase,
+  RevokeStudentInvitationUseCase,
 } from "../../application/identity/Student";
 import { InvitationsController } from "./invitations.controller";
 import { randomBytes } from "node:crypto";
@@ -22,6 +23,7 @@ describe("POST /invitations", () => {
     services: [
       { id: ViewStudentInvitationUseCase, value: null },
       { id: ReissueStudentInvitationUseCase, value: null },
+      { id: RevokeStudentInvitationUseCase, value: null },
       { id: CreateStudentInvitationUseCase, value: { execute } },
       { id: AcceptStudentInvitationUseCase, value: null },
     ],

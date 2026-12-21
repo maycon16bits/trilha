@@ -6,6 +6,7 @@ import {
   AcceptStudentInvitationUseCase,
   ViewStudentInvitationUseCase,
   ReissueStudentInvitationUseCase,
+  RevokeStudentInvitationUseCase,
 } from "../../application/identity/Student";
 import { Invitation, User } from "../../domain/identity/entities";
 import { UserRole } from "../../domain/identity/enums";
@@ -49,6 +50,7 @@ describe("Invitation recovery and reissue (Prisma)", () => {
       accessTokenVerifier: tokens,
       controllers: [InvitationsController],
       services: [
+        { id: RevokeStudentInvitationUseCase, value: null },
         {
           id: CreateStudentInvitationUseCase,
           value: new CreateStudentInvitationUseCase(users, staff, invitations, crypto, cipher),

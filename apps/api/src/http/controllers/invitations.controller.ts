@@ -4,6 +4,7 @@ import {
   AcceptStudentInvitationUseCase,
   ViewStudentInvitationUseCase,
   ReissueStudentInvitationUseCase,
+  RevokeStudentInvitationUseCase,
 } from "../../application/identity/Student";
 import { CreateStudentInvitationUseCase } from "../../application/identity/Student/create-student-invitation.use-case";
 import { UserRole } from "../../domain/identity/enums";
@@ -19,6 +20,7 @@ export class InvitationsController {
     private readonly acceptInvitation: AcceptStudentInvitationUseCase,
     private readonly viewInvitation: ViewStudentInvitationUseCase,
     private readonly reissueInvitation: ReissueStudentInvitationUseCase,
+    private readonly revokeInvitation: RevokeStudentInvitationUseCase,
   ) {}
 
   @Post()
@@ -45,6 +47,14 @@ export class InvitationsController {
   @Header("Cache-Control", "no-store")
   reissue(@CurrentUser({ required: true }) user: AuthenticatedUser, @Param("invitationId") invitationId: string) {
     return this.reissueInvitation.execute({ coordinatorId: user.id, invitationId });
+  }
+
+  @Post("/:invitationId/revoke")
+  @Authenticated(UserRole.COORDINATOR)
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  revoke(@CurrentUser({ required: true }) user: AuthenticatedUser, @Param("invitationId") invitationId: string) {
+    return this.revokeInvitation.execute({ coordinatorId: user.id, invitationId });
   }
 
   @Post("/accept")

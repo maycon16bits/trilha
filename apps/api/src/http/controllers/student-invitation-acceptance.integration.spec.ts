@@ -3,6 +3,7 @@ import {
   AcceptStudentInvitationUseCase,
   ViewStudentInvitationUseCase,
   ReissueStudentInvitationUseCase,
+  RevokeStudentInvitationUseCase,
 } from "../../application/identity/Student";
 import { InvitationsController } from "./invitations.controller";
 import request from "supertest";
@@ -50,6 +51,7 @@ describe("POST /invitations/accept", () => {
       services: [
         { id: ViewStudentInvitationUseCase, value: null },
         { id: ReissueStudentInvitationUseCase, value: null },
+        { id: RevokeStudentInvitationUseCase, value: null },
         {
           id: AcceptStudentInvitationUseCase,
           value: new AcceptStudentInvitationUseCase(
