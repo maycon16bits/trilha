@@ -11,3 +11,4 @@ export * from "./submit-student-application-correction.use-case";
 export * from "./list-student-applications.use-case";
 export * from "./view-student-invitation.use-case";
 export * from "./reissue-student-invitation.use-case";
+export * from "./revoke-student-invitation.use-case";
