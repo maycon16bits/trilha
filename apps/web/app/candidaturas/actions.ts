@@ -151,6 +151,23 @@ export async function reissueInvitation(invitationId: string): Promise<{
   return { invitation: { token: data.token, expiresAt: data.expiresAt }, refresh: true };
 }
 
+export async function revokeInvitation(invitationId: string): Promise<
+  { revoked: true; refresh: true } | { error: string; refresh: true }
+> {
+  if (!validStudentId(invitationId)) return { error: "Identificador de convite inválido.", refresh: true };
+
+  const response = await coordinatorRequest("/invitations/" + invitationId + "/revoke", { method: "POST" });
+  if (response?.status === 403) return { error: "Sua conta não tem permissão para cancelar convites.", refresh: true };
+  if (response?.status === 404 || response?.status === 409 || response?.status === 410) {
+    return { error: "O convite não está mais aberto ou foi alterado. Consulte a situação atual na lista.", refresh: true };
+  }
+  const result = response?.ok ? await response.json().catch(() => null) : null;
+  if (result?.invitationId !== invitationId || result.status !== "REVOKED") {
+    return { error: "Não foi possível confirmar o cancelamento. Consulte a situação atual antes de tentar novamente.", refresh: true };
+  }
+  return { revoked: true, refresh: true };
+}
+
 export async function getApplication(studentId: string) {
   if (!validStudentId(studentId)) {
     return { error: "Identificador de candidatura inválido." };

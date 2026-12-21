@@ -1,11 +1,14 @@
 import { Suspense, use, useActionState, useState } from "react";
-import { getInvitation, reissueInvitation, type InvitationDetailsData } from "./actions";
+import { getInvitation, reissueInvitation, revokeInvitation, type InvitationDetailsData } from "./actions";
 import { Drawer } from "./drawer";
 import { statuses } from "./filters";
 import { InvitationLink } from "./invitation-link";
 
 type DetailsRequest = ReturnType<typeof getInvitation>;
-type ReissueResult = Awaited<ReturnType<typeof reissueInvitation>>;
+type InvitationAction = "reissue" | "revoke";
+type MutationResult =
+  | ({ action: "reissue" } & Awaited<ReturnType<typeof reissueInvitation>>)
+  | ({ action: "revoke" } & Awaited<ReturnType<typeof revokeInvitation>>);
 
 const date = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
@@ -66,19 +69,30 @@ function InvitationDrawer({
   onChanged: () => void;
 }) {
   const [result, submit, pending] = useActionState(
-    (_previous: ReissueResult | null) => reissueInvitation(invitationId),
+    async (_previous: MutationResult | null, action: InvitationAction): Promise<MutationResult> =>
+      action === "reissue"
+        ? { action, ...(await reissueInvitation(invitationId)) }
+        : { action, ...(await revokeInvitation(invitationId)) },
     null,
   );
 
   function close() {
     onClose();
+    // Se o convite sair do filtro atual, a confirmação permanece visível até fechar o painel.
     if (result?.refresh) onChanged();
   }
 
   return (
     <Drawer title="Detalhes do convite" busy={pending} onClose={close}>
       <Suspense fallback={<p role="status">Carregando convite…</p>}>
-        <InvitationContent request={request} retry={retry} result={result} submit={submit} pending={pending} />
+        <InvitationContent
+          request={request}
+          retry={retry}
+          result={result}
+          submit={submit}
+          pending={pending}
+          close={close}
+        />
       </Suspense>
     </Drawer>
   );
@@ -90,15 +104,17 @@ function InvitationContent({
   result,
   submit,
   pending,
+  close,
 }: {
   request: DetailsRequest;
   retry: () => void;
-  result: ReissueResult | null;
-  submit: () => void;
+  result: MutationResult | null;
+  submit: (action: InvitationAction) => void;
   pending: boolean;
+  close: () => void;
 }) {
   const { data, error } = use(request);
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<InvitationAction | null>(null);
 
   if (!data) {
     return (
@@ -111,7 +127,7 @@ function InvitationContent({
     );
   }
 
-  if (result?.invitation) {
+  if (result?.action === "reissue" && result.invitation) {
     return (
       <section className="panel invitation-form">
         <h3>Convite reemitido</h3>
@@ -123,45 +139,104 @@ function InvitationContent({
     );
   }
 
+  if (result?.action === "revoke" && "revoked" in result) {
+    return (
+      <>
+        <InvitationSummary data={{ ...data, status: "REVOKED", linkStatus: "CLOSED", token: null }} />
+        <section className="panel invitation-form">
+          <h3>Convite cancelado</h3>
+          <p role="status">O link anterior foi invalidado. Nenhum novo convite foi gerado.</p>
+          <p>Use a opção Novo convite na lista para gerar um link com os dados corrigidos.</p>
+          <div className="drawer-actions">
+            <button className="primary" type="button" onClick={close}>
+              Concluir
+            </button>
+          </div>
+        </section>
+      </>
+    );
+  }
+
+  if (result?.refresh && "error" in result && result.error) {
+    return (
+      <section className="panel invitation-form">
+        <p className="notice error" role="alert">
+          {result.error}
+        </p>
+        <button type="button" onClick={close}>
+          Fechar e atualizar lista
+        </button>
+      </section>
+    );
+  }
+
+  const open = data.status === "AWAITING_SUBMISSION";
+  const linkAvailable = data.linkStatus === "AVAILABLE" && data.token;
+  const canReissue = data.linkStatus === "UNRECOVERABLE";
+
   return (
     <>
       <InvitationSummary data={data} />
-      {data.status === "AWAITING_SUBMISSION" && data.linkStatus === "AVAILABLE" && data.token ? (
-        <section className="panel invitation-form">
-          <h3>Link para criação da conta</h3>
-          <InvitationLink invitation={{ token: data.token, expiresAt: data.expiresAt }} />
-        </section>
-      ) : data.status === "AWAITING_SUBMISSION" && data.linkStatus === "UNRECOVERABLE" ? (
-        <section className="panel invitation-form">
-          <h3>Link indisponível</h3>
-          <p>
-            O link original deste convite não pode ser recuperado. É possível gerar um novo convite para os mesmos
-            contatos.
-          </p>
-          {result?.error && (
-            <p className="notice error" role="alert">
-              {result.error}
-            </p>
+      {open ? (
+        <>
+          {!pending && linkAvailable && (
+            <section className="panel invitation-form">
+              <h3>Link para criação da conta</h3>
+              <InvitationLink invitation={{ token: linkAvailable, expiresAt: data.expiresAt }} />
+            </section>
           )}
-          {!result?.refresh &&
-            (confirming ? (
-              <form className="invitation-form" action={submit}>
-                <p className="notice">Ao reemitir, o link anterior perderá a validade. Deseja continuar?</p>
+          {canReissue && (
+            <section className="panel invitation-form">
+              <h3>Link indisponível</h3>
+              <p>
+                O link original não pode ser recuperado. Você pode reemitir para os mesmos contatos ou cancelar o
+                convite para criar outro com dados corrigidos.
+              </p>
+            </section>
+          )}
+          <section className="panel invitation-form">
+            <h3>Gerenciar convite</h3>
+            {confirming ? (
+              <form className="invitation-form" action={() => submit(confirming)}>
+                <p className="notice">
+                  {confirming === "revoke"
+                    ? "O link será invalidado definitivamente. Nenhum outro convite será criado automaticamente. Deseja continuar?"
+                    : "Ao reemitir, o link anterior perderá a validade. Deseja continuar?"}
+                </p>
                 <div className="drawer-actions">
-                  <button type="button" disabled={pending} onClick={() => setConfirming(false)}>
-                    Cancelar
+                  <button type="button" disabled={pending} onClick={() => setConfirming(null)}>
+                    Voltar
                   </button>
-                  <button className="primary" disabled={pending}>
-                    {pending ? "Reemitindo…" : "Confirmar reemissão"}
+                  <button className={confirming === "revoke" ? "confirm-rejection" : "primary"} disabled={pending}>
+                    {confirming === "revoke"
+                      ? pending
+                        ? "Cancelando…"
+                        : "Confirmar cancelamento"
+                      : pending
+                        ? "Reemitindo…"
+                        : "Confirmar reemissão"}
                   </button>
                 </div>
               </form>
             ) : (
-              <button type="button" onClick={() => setConfirming(true)}>
-                Reemitir convite
-              </button>
-            ))}
-        </section>
+              <div className="drawer-actions">
+                {canReissue && (
+                  <button type="button" onClick={() => setConfirming("reissue")}>
+                    Reemitir convite
+                  </button>
+                )}
+                <button type="button" className="reject" onClick={() => setConfirming("revoke")}>
+                  Cancelar convite
+                </button>
+              </div>
+            )}
+          </section>
+          {result && "error" in result && result.error && (
+            <p className="notice error" role="alert">
+              {result.error}
+            </p>
+          )}
+        </>
       ) : (
         <p className="notice">O convite não está mais aberto. O link de criação da conta não está disponível.</p>
       )}
