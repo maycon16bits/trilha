@@ -293,6 +293,83 @@ paths:
           description: Convite expirado ou revogado.
         "500":
           $ref: "#/components/responses/InternalError"
+  /invitations/{invitationId}/revoke:
+    parameters:
+      - name: invitationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: revokeStudentInvitation
+      tags: [Convites]
+      summary: Cancelar convite aberto de aluno
+      description: >-
+        Exige um coordenador ativo. Recebe apenas o identificador do convite na rota;
+        a identidade do coordenador vem do JWT. Registra a revogação, apaga a cópia
+        cifrada do token e preserva o registro e o hash do convite. Não cria um
+        substituto. O link anterior não pode mais ser usado nem recuperado, e um
+        novo convite pode ser criado normalmente, inclusive para o mesmo e-mail,
+        desde que não exista uma conta ou outro convite aberto. Convites usados,
+        expirados ou já revogados não podem ser cancelados.
+      security:
+        - accessToken: []
+      responses:
+        "200":
+          description: Convite cancelado, sem gerar outro link.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invitationId, status, revokedAt]
+                properties:
+                  invitationId:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                    const: REVOKED
+                  revokedAt:
+                    type: string
+                    format: date-time
+              example:
+                invitationId: "c83482e2-4d72-47ad-9d86-2335e2a15770"
+                status: REVOKED
+                revokedAt: "2026-12-21T18:00:00Z"
+        "400":
+          description: UUID inválido.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "404":
+          description: Convite de aluno não encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Convite já utilizado ou alterado por uma operação concorrente.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "410":
+          description: Convite expirado ou já revogado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /invitations/accept:
     post:
       operationId: acceptStudentInvitation
