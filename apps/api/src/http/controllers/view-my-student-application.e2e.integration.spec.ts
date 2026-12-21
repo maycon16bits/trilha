@@ -219,6 +219,61 @@ describe("GET /student-applications/me", () => {
     });
   });
 
+  it("lets a student log in, correct exactly two requested fields and return the application for review", async () => {
+    const coordinatorSession = await login(coordinator);
+    const applicationRoute = "/student-applications/" + student.id;
+    const correctionFields = ["schoolName", "emergencyContact.phone"];
+    const reason = "Confira o nome da escola e o telefone do contato.";
+    const requested = await request(app)
+      .post(applicationRoute + "/request-correction")
+      .set("Authorization", coordinatorSession)
+      .send({ fields: correctionFields, reason })
+      .expect(201);
+
+    // O aluno entra na conta após a solicitação.
+    authorization = await login(applicant);
+    expect((await view()).body).toMatchObject({
+      status: ApprovalStatus.CORRECTION_REQUESTED,
+      correction: { fields: correctionFields, reason, completedAt: null },
+    });
+
+    const form = await request(app)
+      .get("/student-applications/correction/form")
+      .set("Authorization", authorization)
+      .expect(200);
+    expect(form.body).toMatchObject({
+      correctionRequestId: requested.body.correctionRequestId,
+      fields: correctionFields,
+      reason,
+    });
+    expect(form.body.form).toEqual({
+      schoolName: student.schoolName,
+      emergencyContact: { phone: student.emergencyContact.phone.value },
+    });
+
+    const submit = (changes: object) => request(app)
+      .post("/student-applications/correction/submit")
+      .set("Authorization", authorization)
+      .send({ correctionRequestId: form.body.correctionRequestId, changes });
+    const changes = { schoolName: "Escola Estadual Recife", "emergencyContact.phone": "81977776666" };
+    await submit({ schoolName: changes.schoolName }).expect(400);
+    expect((await view()).body.status).toBe(ApprovalStatus.CORRECTION_REQUESTED);
+    await submit(changes).expect(200);
+
+    expect((await view()).body).toMatchObject({
+      approvalStatus: ApprovalStatus.PENDING,
+      status: ApprovalStatus.PENDING,
+      correction: { completedAt: expect.any(String) },
+    });
+    await request(app).get("/student-applications/correction/form").set("Authorization", authorization).expect(410);
+    const reviewed = await request(app).get(applicationRoute).set("Authorization", coordinatorSession).expect(200);
+    expect(reviewed.body.student).toMatchObject({
+      approvalStatus: ApprovalStatus.PENDING,
+      schoolName: changes.schoolName,
+      emergencyContact: { ...student.emergencyContact.toJSON(), phone: changes["emergencyContact.phone"] },
+    });
+  });
+
   it("rejects absent, invalid and revoked sessions", async () => {
     await request(app).get(route).expect(401);
     await request(app).get(route).set("Authorization", "Bearer invalid").expect(401);
