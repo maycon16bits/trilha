@@ -370,6 +370,67 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "500":
           $ref: "#/components/responses/InternalError"
+  /invitations/contacts:
+    post:
+      operationId: getStudentInvitationContacts
+      tags: [Convites]
+      summary: Consultar e-mail e telefone de um convite de aluno
+      description: >-
+        Consulta pública para preencher os campos bloqueados do formulário. Envie o token somente
+        no corpo da requisição. Consultar não consome o convite nem altera seu prazo.
+        Limite de 20 consultas por minuto por IP, independente do limite de aceite.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token:
+                  type: string
+                  pattern: '^\S+$'
+                  writeOnly: true
+            example:
+              token: <token-do-convite>
+      responses:
+        "200":
+          description: Contatos cadastrados pela coordenação no convite aberto.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [email, phone]
+                properties:
+                  email:
+                    type: string
+                    format: email
+                  phone:
+                    type: string
+              example:
+                email: aluno@example.com
+                phone: "81988888888"
+        "400":
+          description: >-
+            Corpo inválido ou convite indisponível. Tokens desconhecidos e convites expirados,
+            revogados, usados ou de outro tipo recebem o mesmo erro.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error:
+                  code: INVALID_INVITATION
+                  message: Convite inválido
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /invitations/accept:
     post:
       operationId: acceptStudentInvitation
