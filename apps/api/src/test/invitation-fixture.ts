@@ -23,12 +23,16 @@ export async function invitationFixture(role = UserRole.COORDINATOR, inactive = 
   await users.add(coordinator);
   const staff = StaffProfile.create({ userId: coordinator.id }, now);
   const staffProfiles = { findById: async () => staff };
-  async function seed(state: "open" | "used" | "revoked" | "expired" = "open", legacy = false) {
+  async function seed(
+    state: "open" | "used" | "revoked" | "expired" = "open",
+    legacy = false,
+    invitationRole = UserRole.STUDENT,
+  ) {
     const id = new UniqueEntityId();
     const token = crypto.generateToken();
     const invitation = Invitation.create(
       {
-        role: UserRole.STUDENT,
+        role: invitationRole,
         email: Email.create("aluno@example.com"),
         phone: Phone.create("81988888888"),
         tokenHash: crypto.hashToken(token),

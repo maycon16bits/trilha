@@ -1,5 +1,6 @@
 export * from "./create-student-invitation.use-case";
 export * from "./accept-student-invitation.use-case";
+export * from "./get-student-invitation-contacts.use-case";
 export * from "./view-student-application.use-case";
 export * from "./view-my-student-application.use-case";
 export * from "./approve-student-application.use-case";
