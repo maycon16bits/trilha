@@ -8,6 +8,8 @@ import { AuthController } from "./http/controllers/auth.controller";
 import { StudentApplicationsController } from "./http/controllers/student-applications.controller";
 import { HealthController } from "./http/controllers/health.controller";
 import { InvitationsController } from "./http/controllers/invitations.controller";
+import { TeacherInvitationsController } from "./http/controllers/teacher-invitations.controller";
+import { TeachersController } from "./http/controllers/teachers.controller";
 import { ErrorHandlerMiddleware } from "./http/middleware/error-handler.middleware";
 import { swaggerRouter } from "./http/swagger";
 
@@ -32,7 +34,14 @@ export function createApp({
   accessTokenVerifier,
   services = [],
   currentUserChecker = ({ request }: { request: AuthenticatedRequest }) => request.authenticatedUser,
-  controllers = [HealthController, InvitationsController, StudentApplicationsController, AuthController],
+  controllers = [
+    HealthController,
+    InvitationsController,
+    TeacherInvitationsController,
+    TeachersController,
+    StudentApplicationsController,
+    AuthController,
+  ],
 }: AppDependencies) {
   const container = new ContainerInstance("http");
   container.set(services);

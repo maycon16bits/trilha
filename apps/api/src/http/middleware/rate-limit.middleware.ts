@@ -62,6 +62,9 @@ export function registerRateLimits(app: Application) {
   app.post("/auth/login", rateLimit(30), express.json(), rateLimit(5, true));
   app.post("/invitations/accept", rateLimit(20));
   app.post("/invitations/contacts", rateLimit(20));
+  app.post("/teacher-invitations/contacts", rateLimit(20));
+  app.post("/teacher-invitations/accept", rateLimit(20));
+  app.get("/teacher-invitations", rateLimit(120));
   app.get("/student-applications/correction/form", rateLimit(30));
   app.post("/student-applications/correction/submit", rateLimit(20));
   const list = rateLimit(120);
