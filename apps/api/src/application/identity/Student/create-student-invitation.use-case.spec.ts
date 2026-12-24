@@ -2,6 +2,7 @@ import { StaffProfile, User } from "../../../domain/identity/entities";
 import { UserRole } from "../../../domain/identity/enums";
 import { InMemoryInvitationRepository } from "../../../test/repositories/in-memory-invitation.repository";
 import { InMemoryUserRepository } from "../../../test/repositories/in-memory-user.repository";
+import { InvitationIssuer } from "../Invitations/invitation-issuer";
 import { CreateStudentInvitationUseCase } from "./create-student-invitation.use-case";
 
 const NOW = new Date("2026-12-07T12:00:00.000Z");
@@ -32,7 +33,8 @@ async function setup(role = UserRole.COORDINATOR) {
     hashToken: jest.fn(() => TOKEN_HASH),
   };
   const cipher = { encrypt: jest.fn(() => "encrypted-token"), decrypt: jest.fn() };
-  const useCase = new CreateStudentInvitationUseCase(users, staffProfiles, invitations, tokens, cipher);
+  const issuer = new InvitationIssuer(users, staffProfiles, invitations, tokens, cipher);
+  const useCase = new CreateStudentInvitationUseCase(issuer);
   const input = { coordinatorId: coordinator.id.toString(), email: " ALUNO@EXEMPLO.COM ", phone: "(81) 98888-8888" };
 
   return { input, useCase, invitations, tokens };

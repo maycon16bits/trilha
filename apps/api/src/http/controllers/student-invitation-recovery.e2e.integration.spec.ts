@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import request from "supertest";
 import { createApp } from "../../app";
+import { InvitationIssuer } from "../../application/identity/Invitations/invitation-issuer";
 import {
   CreateStudentInvitationUseCase,
   AcceptStudentInvitationUseCase,
@@ -46,6 +47,7 @@ describe("Invitation recovery and reissue (Prisma)", () => {
 
   function makeApp() {
     const staff = new PrismaStaffProfileRepository(prisma);
+    const issuer = new InvitationIssuer(users, staff, invitations, crypto, cipher);
     return createApp({
       prisma,
       accessTokenVerifier: tokens,
@@ -55,7 +57,7 @@ describe("Invitation recovery and reissue (Prisma)", () => {
         { id: GetStudentInvitationContactsUseCase, value: null },
         {
           id: CreateStudentInvitationUseCase,
-          value: new CreateStudentInvitationUseCase(users, staff, invitations, crypto, cipher),
+          value: new CreateStudentInvitationUseCase(issuer),
         },
         {
           id: AcceptStudentInvitationUseCase,
@@ -72,7 +74,7 @@ describe("Invitation recovery and reissue (Prisma)", () => {
         },
         {
           id: ReissueStudentInvitationUseCase,
-          value: new ReissueStudentInvitationUseCase(users, staff, invitations, crypto, cipher),
+          value: new ReissueStudentInvitationUseCase(issuer),
         },
       ],
     });

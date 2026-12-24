@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import type { InvitationTokenCipher } from "../../application/identity/Student/invitation-token-cipher";
+import type { InvitationTokenCipher } from "../../domain/identity/services/invitation-token-cipher";
 
 const KEY_ID = /^[a-zA-Z0-9_-]{1,64}$/;
 const KEY = /^[0-9a-f]{64}$/i;

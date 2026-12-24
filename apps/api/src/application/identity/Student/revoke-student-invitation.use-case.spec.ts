@@ -39,7 +39,7 @@ describe("RevokeStudentInvitationUseCase", () => {
   it("refuses the old token and permits creating a new invitation with a corrected phone", async () => {
     const f = await setup();
     const { input, invitation, token } = await f.seed();
-    const create = new CreateStudentInvitationUseCase(f.users, f.staffProfiles, f.invitations, f.crypto, f.cipher);
+    const create = new CreateStudentInvitationUseCase(f.issuer);
     const corrected = { coordinatorId: input.coordinatorId, email: invitation.email.value, phone: "81977776666" };
     await expect(create.execute(corrected)).rejects.toMatchObject({ code: "INVITATION_ALREADY_OPEN" });
 
@@ -143,7 +143,7 @@ describe("RevokeStudentInvitationUseCase", () => {
   it("does not replace a concurrently cancelled invitation", async () => {
     const f = await setup();
     const { input, invitation } = await f.seed("open", true);
-    const reissue = new ReissueStudentInvitationUseCase(f.users, f.staffProfiles, f.invitations, f.crypto, f.cipher);
+    const reissue = new ReissueStudentInvitationUseCase(f.issuer);
     const results = await Promise.allSettled([f.useCase.execute(input), reissue.execute(input)]);
     expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
     expect((await f.invitations.findById(invitation.id))?.revokedAt).not.toBeNull();

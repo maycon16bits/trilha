@@ -5,9 +5,9 @@ import {
   CRYPTO_SERVICE,
   INVITATION_REPOSITORY,
   INVITATION_TOKEN_CIPHER,
+  INVITATION_VALIDITY,
   SEVEN_DAYS_IN_MS,
   STAFF_PROFILE_REPOSITORY,
-  STUDENT_APPLICATION_VALIDITY,
   STUDENT_REGISTRATION_REPOSITORY,
   USER_REPOSITORY,
 } from "../../application/tokens";
@@ -48,7 +48,7 @@ describe("POST /invitations/contacts (Prisma)", () => {
         { id: STUDENT_REGISTRATION_REPOSITORY, type: PrismaStudentRegistrationRepository },
         { id: CRYPTO_SERVICE, type: CryptoService },
         { id: INVITATION_TOKEN_CIPHER, value: cipher },
-        { id: STUDENT_APPLICATION_VALIDITY, value: SEVEN_DAYS_IN_MS },
+        { id: INVITATION_VALIDITY, value: SEVEN_DAYS_IN_MS },
       ],
     });
   });

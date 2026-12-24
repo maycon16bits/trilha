@@ -1,18 +1,18 @@
 import { Inject, Service } from "typedi";
 import { INVITATION_REPOSITORY, USER_REPOSITORY } from "../../tokens";
-import { InvitationStatus } from "../../../domain/identity/enums";
+import { InvitationStatus, UserRole } from "../../../domain/identity/enums";
 import type { InvitationRepository, UserRepository } from "../../../domain/identity/repositories";
-import { findStudentInvitation, type InvitationAccessInput } from "./invitation-access";
+import { findInvitation, type InvitationAccessInput } from "../Invitations/invitation-access";
 
 @Service()
 export class RevokeStudentInvitationUseCase {
   constructor(
-    @Inject(USER_REPOSITORY) private readonly users: UserRepository,
-    @Inject(INVITATION_REPOSITORY) private readonly invitations: InvitationRepository,
+    @Inject(USER_REPOSITORY) private readonly users: Pick<UserRepository, "findById">,
+    @Inject(INVITATION_REPOSITORY) private readonly invitations: Pick<InvitationRepository, "findById" | "save">,
   ) {}
 
   async execute(input: InvitationAccessInput) {
-    const invitation = await findStudentInvitation(input, this.users, this.invitations);
+    const invitation = await findInvitation(input, UserRole.STUDENT, this.users, this.invitations);
     const now = new Date();
 
     invitation.revoke(now);

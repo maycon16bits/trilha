@@ -8,7 +8,7 @@ describe("ReissueStudentInvitationUseCase", () => {
     const f = await invitationFixture(role, inactive);
     return {
       ...f,
-      useCase: new ReissueStudentInvitationUseCase(f.users, f.staffProfiles, f.invitations, f.crypto, f.cipher),
+      useCase: new ReissueStudentInvitationUseCase(f.issuer),
     };
   }
   it("revokes the old token and creates only one recoverable open invitation", async () => {
