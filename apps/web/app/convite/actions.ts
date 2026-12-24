@@ -5,6 +5,30 @@ import { apiRequest } from "../api";
 
 export type RegistrationState = { error?: string; unavailable?: boolean };
 
+export type InvitationContacts =
+  | { status: "ready"; email: string; phone: string }
+  | { status: "unavailable" | "rate-limited" | "error" };
+
+export async function getInvitationContacts(token: string): Promise<InvitationContacts> {
+  if (typeof token !== "string" || !token || token.length > 256 || /\s/.test(token)) {
+    return { status: "unavailable" };
+  }
+
+  const response = await apiRequest("/invitations/contacts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+  if (response?.status === 400) return { status: "unavailable" };
+  if (response?.status === 429) return { status: "rate-limited" };
+
+  const data = response?.status === 200 ? await response.json().catch(() => null) : null;
+  if (typeof data?.email !== "string" || !data.email.trim() || typeof data.phone !== "string" || !data.phone.trim()) {
+    return { status: "error" };
+  }
+  return { status: "ready", email: data.email, phone: data.phone };
+}
+
 function readText(form: FormData, key: string) {
   const value = form.get(key);
   return typeof value === "string" ? value : "";

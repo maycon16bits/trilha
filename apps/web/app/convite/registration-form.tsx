@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useActionState, useSyncExternalStore, type FormEvent } from "react";
-import { registerStudent } from "./actions";
+import { startTransition, useActionState, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { getInvitationContacts, registerStudent, type InvitationContacts } from "./actions";
 
 const educationLevels = {
   HIGH_SCHOOL_1: "1º ano do Ensino Médio",
@@ -31,7 +31,50 @@ export function InvitationRegistration() {
   if (token === null) return <p role="status" className="notice">Carregando convite…</p>;
   if (!token) return <UnavailableInvitation message="Abra o link de convite enviado pela coordenação para criar sua conta." />;
 
-  return <RegistrationForm key={token} token={token} />;
+  return <InvitationDetails key={token} token={token} />;
+}
+
+function InvitationDetails({ token }: { token: string }) {
+  const [contacts, setContacts] = useState<InvitationContacts | null>(null);
+  const request = useRef<Promise<InvitationContacts> | null>(null);
+
+  useEffect(() => {
+    if (contacts) return;
+    let active = true;
+    request.current ??= getInvitationContacts(token);
+    request.current.then(
+      (result) => { if (active) setContacts(result); },
+      () => { if (active) setContacts({ status: "error" }); },
+    );
+    return () => { active = false; };
+  }, [token, contacts]);
+
+  function retry() {
+    request.current = null;
+    setContacts(null);
+  }
+
+  if (!contacts) return <p role="status" className="notice">Carregando convite…</p>;
+  if (contacts.status === "unavailable") {
+    return <UnavailableInvitation message="Este convite não está disponível. Solicite um novo link à coordenação." />;
+  }
+  if (contacts.status !== "ready") {
+    return (
+      <section className="panel student-panel">
+        <h2>Não foi possível carregar os contatos</h2>
+        <p className="notice error" role="alert">
+          {contacts.status === "rate-limited"
+            ? "Muitas tentativas. Aguarde um minuto e tente novamente."
+            : "Confira sua conexão e tente novamente."}
+        </p>
+        <div className="student-panel-actions">
+          <button type="button" onClick={retry}>Tentar novamente</button>
+        </div>
+      </section>
+    );
+  }
+
+  return <RegistrationForm token={token} email={contacts.email} phone={contacts.phone} />;
 }
 
 function UnavailableInvitation({ message }: { message: string }) {
@@ -44,7 +87,13 @@ function UnavailableInvitation({ message }: { message: string }) {
   );
 }
 
-function RegistrationForm({ token }: { token: string }) {
+function formatPhone(phone: string) {
+  return phone.replace(/^(55)?(\d{2})(\d{4,5})(\d{4})$/, (_, country, area, first, last) =>
+    `${country ? "+55 " : ""}(${area}) ${first}-${last}`,
+  );
+}
+
+function RegistrationForm({ token, email, phone }: { token: string; email: string; phone: string }) {
   const [state, submit, pending] = useActionState(registerStudent, {});
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -60,9 +109,33 @@ function RegistrationForm({ token }: { token: string }) {
 
   return (
     <form method="post" onSubmit={handleSubmit} className="panel registration-form">
+      <fieldset className="invitation-contacts" aria-describedby="contacts-hint">
+        <legend>
+          <span className="invitation-contacts-title">
+            Contatos do convite
+            <span className="invitation-contacts-lock">
+              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="4" y="10" width="16" height="11" rx="2" />
+                <path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3" />
+              </svg>
+              Somente leitura
+            </span>
+          </span>
+        </legend>
+        <div className="registration-fields">
+          <label>E-mail de acesso
+            <input type="email" value={email} readOnly autoComplete="off" />
+          </label>
+          <label>Telefone
+            <input type="tel" value={formatPhone(phone)} readOnly autoComplete="off" />
+          </label>
+        </div>
+        <p id="contacts-hint">
+          Confira os dois contatos. Se algum estiver incorreto, peça à coordenação um novo convite antes de continuar.
+        </p>
+      </fieldset>
       <fieldset disabled={pending}>
         <legend>Dados da conta</legend>
-        <p className="registration-contact-note">Seu e-mail e telefone já estão vinculados ao convite. Use esse mesmo e-mail para entrar depois do cadastro.</p>
         <div className="registration-fields">
           <label className="registration-full">Nome completo
             <input name="name" autoComplete="name" required maxLength={150} placeholder="Seu nome completo" />
