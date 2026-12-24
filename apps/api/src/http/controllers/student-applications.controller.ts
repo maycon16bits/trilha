@@ -17,19 +17,7 @@ import { BadRequestError } from "../../domain/errors/bad-request.error";
 import { UserRole } from "../../domain/identity/enums";
 import type { RejectStudentApplicationDto } from "../dtos/reject-student-application.dto";
 import { Authenticated, type AuthenticatedUser } from "../middleware/authentication.middleware";
-
-function readQueryString(query: Request["query"], name: string): string | undefined {
-  const value = query[name];
-  if (value === undefined || typeof value === "string") return value;
-  throw new BadRequestError(`Informe apenas um valor para ${name}`);
-}
-
-function readQueryInteger(query: Request["query"], name: string): number | undefined {
-  const value = readQueryString(query, name);
-  if (value === undefined) return undefined;
-  if (!/^\d+$/.test(value)) throw new BadRequestError(`Informe um número inteiro para ${name}`);
-  return Number(value);
-}
+import { readQueryInteger, readQueryString } from "../query";
 
 class ApplicationSearchDto {
   @IsString()

@@ -2,17 +2,17 @@ import { Body, CurrentUser, Get, Header, HttpCode, JsonController, Param, Post }
 import { Service } from "typedi";
 import {
   AcceptStudentInvitationUseCase,
+  CreateStudentInvitationUseCase,
   GetStudentInvitationContactsUseCase,
   ViewStudentInvitationUseCase,
   ReissueStudentInvitationUseCase,
   RevokeStudentInvitationUseCase,
 } from "../../application/identity/Student";
-import { CreateStudentInvitationUseCase } from "../../application/identity/Student/create-student-invitation.use-case";
 import { UserRole } from "../../domain/identity/enums";
 import { Authenticated, type AuthenticatedUser } from "../middleware/authentication.middleware";
 import { AcceptStudentInvitationDto } from "../dtos/accept-student-invitation.dto";
-import { CreateStudentInvitationDto } from "../dtos/create-student-invitation.dto";
-import { GetStudentInvitationContactsDto } from "../dtos/get-student-invitation-contacts.dto";
+import { CreateInvitationDto } from "../dtos/create-invitation.dto";
+import { GetInvitationContactsDto } from "../dtos/get-invitation-contacts.dto";
 
 @Service({ transient: true })
 @JsonController("/invitations")
@@ -32,7 +32,7 @@ export class InvitationsController {
   @Header("Cache-Control", "no-store")
   create(
     @CurrentUser({ required: true }) user: AuthenticatedUser,
-    @Body({ required: true }) body: CreateStudentInvitationDto,
+    @Body({ required: true }) body: CreateInvitationDto,
   ) {
     return this.createInvitation.execute({ coordinatorId: user.id, email: body.email, phone: body.phone });
   }
@@ -62,7 +62,7 @@ export class InvitationsController {
 
   @Post("/contacts")
   @Header("Cache-Control", "no-store")
-  contacts(@Body({ required: true }) body: GetStudentInvitationContactsDto) {
+  contacts(@Body({ required: true }) body: GetInvitationContactsDto) {
     return this.getInvitationContacts.execute({ token: body.token });
   }
 
