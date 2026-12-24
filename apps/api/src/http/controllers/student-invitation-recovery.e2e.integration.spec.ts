@@ -4,6 +4,7 @@ import { createApp } from "../../app";
 import {
   CreateStudentInvitationUseCase,
   AcceptStudentInvitationUseCase,
+  GetStudentInvitationContactsUseCase,
   ViewStudentInvitationUseCase,
   ReissueStudentInvitationUseCase,
   RevokeStudentInvitationUseCase,
@@ -51,6 +52,7 @@ describe("Invitation recovery and reissue (Prisma)", () => {
       controllers: [InvitationsController],
       services: [
         { id: RevokeStudentInvitationUseCase, value: null },
+        { id: GetStudentInvitationContactsUseCase, value: null },
         {
           id: CreateStudentInvitationUseCase,
           value: new CreateStudentInvitationUseCase(users, staff, invitations, crypto, cipher),

@@ -1,6 +1,7 @@
 import {
   CreateStudentInvitationUseCase,
   AcceptStudentInvitationUseCase,
+  GetStudentInvitationContactsUseCase,
   ViewStudentInvitationUseCase,
   ReissueStudentInvitationUseCase,
   RevokeStudentInvitationUseCase,
@@ -24,6 +25,7 @@ describe("POST /invitations", () => {
       { id: ViewStudentInvitationUseCase, value: null },
       { id: ReissueStudentInvitationUseCase, value: null },
       { id: RevokeStudentInvitationUseCase, value: null },
+      { id: GetStudentInvitationContactsUseCase, value: null },
       { id: CreateStudentInvitationUseCase, value: { execute } },
       { id: AcceptStudentInvitationUseCase, value: null },
     ],
