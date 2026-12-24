@@ -50,6 +50,12 @@ export class InMemoryInvitationRepository implements InvitationRepository {
       .map((invitation) => copy(invitation));
   }
 
+  async findTeacherInvitations(): Promise<Invitation[]> {
+    return [...this.invitations.values()]
+      .filter((invitation) => invitation.role === UserRole.TEACHER)
+      .map((invitation) => copy(invitation));
+  }
+
   async findByTokenHash(tokenHash: string): Promise<Invitation | null> {
     const invitation = [...this.invitations.values()].find((item) => item.tokenHash === tokenHash);
     return invitation ? copy(invitation) : null;

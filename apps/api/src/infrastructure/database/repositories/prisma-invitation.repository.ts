@@ -40,6 +40,11 @@ export class PrismaInvitationRepository implements InvitationRepository {
     return rows.map(invitationFromRow);
   }
 
+  async findTeacherInvitations(): Promise<Invitation[]> {
+    const rows = await this.prisma.invitation.findMany({ where: { role: UserRole.TEACHER } });
+    return rows.map(invitationFromRow);
+  }
+
   async findByTokenHash(tokenHash: string): Promise<Invitation | null> {
     const row = await this.prisma.invitation.findUnique({ where: { tokenHash } });
     return row === null ? null : invitationFromRow(row);

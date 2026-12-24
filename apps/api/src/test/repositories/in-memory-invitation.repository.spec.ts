@@ -3,6 +3,15 @@ import { UserRole } from "../../domain/identity/enums";
 import { Email, Phone } from "../../domain/identity/value-objects";
 import { UniqueEntityId } from "../../domain/shared/unique-entity-id";
 import { InMemoryInvitationRepository } from "./in-memory-invitation.repository";
+import { invitationRepositoryContract } from "./repository.contract";
+
+describe("InMemoryInvitationRepository contract", () => {
+  invitationRepositoryContract(() => ({
+    repository: new InMemoryInvitationRepository(),
+    inviterId: new UniqueEntityId(),
+    studentId: new UniqueEntityId(),
+  }));
+});
 
 const createdAt = new Date("2026-12-06T19:00:00Z");
 const expiresAt = new Date("2026-12-07T19:00:00Z");

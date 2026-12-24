@@ -26,12 +26,17 @@ export function invitationRepositoryContract(
     fixture = await setup();
   });
 
-  function makeInvitation(email = Email.create(`${randomUUID()}@example.com`), startsAt = now, endsAt = expiresAt) {
+  function makeInvitation(
+    email = Email.create(`${randomUUID()}@example.com`),
+    startsAt = now,
+    endsAt = expiresAt,
+    role = UserRole.STUDENT,
+  ) {
     return Invitation.create(
       {
         email,
         phone: Phone.create("81999999999"),
-        role: UserRole.STUDENT,
+        role,
         tokenHash: randomBytes(32).toString("hex"),
         invitedBy: fixture.inviterId,
         expiresAt: endsAt,
@@ -39,6 +44,29 @@ export function invitationRepositoryContract(
       startsAt,
     );
   }
+
+  it("lists student and teacher invitations separately, including closed invitations", async () => {
+    const { repository } = fixture;
+    const student = makeInvitation();
+    const teacher = makeInvitation(Email.create("teacher@example.com"), now, expiresAt, UserRole.TEACHER);
+    await repository.add(student);
+    expect(await repository.findTeacherInvitations()).toEqual([]);
+    await repository.add(teacher);
+    expect((await repository.findStudentInvitations()).map((item) => item.toJSON())).toEqual([student.toJSON()]);
+    expect((await repository.findTeacherInvitations()).map((item) => item.toJSON())).toEqual([teacher.toJSON()]);
+    teacher.revoke(now);
+    await repository.save(teacher);
+    expect((await repository.findTeacherInvitations()).map((item) => item.toJSON())).toEqual([teacher.toJSON()]);
+  });
+
+  it("prevents overlapping invitations across roles for the same email", async () => {
+    const { repository } = fixture;
+    const student = makeInvitation();
+    const teacher = makeInvitation(student.email, now, expiresAt, UserRole.TEACHER);
+    await repository.add(student);
+    await expect(repository.add(teacher)).rejects.toMatchObject({ code: "INVITATION_ALREADY_OPEN" });
+    expect(await repository.findTeacherInvitations()).toEqual([]);
+  });
 
   it("restaura o convite pelo hash e inclui somente o período de validade na busca por e-mail", async () => {
     const { repository } = fixture;
