@@ -13,5 +13,6 @@ export * from "./invitation-already-used.error";
 export * from "./invitation-expired.error";
 export * from "./invitation-revoked.error";
 export * from "./student-application-not-found.error";
+export * from "./teacher-profile-not-found.error";
 export * from "./unauthorized.error";
 export * from "./weak-password.error";
