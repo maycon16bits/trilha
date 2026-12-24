@@ -251,10 +251,11 @@ describe("GET /student-applications/me", () => {
       emergencyContact: { phone: student.emergencyContact.phone.value },
     });
 
-    const submit = (changes: object) => request(app)
-      .post("/student-applications/correction/submit")
-      .set("Authorization", authorization)
-      .send({ correctionRequestId: form.body.correctionRequestId, changes });
+    const submit = (changes: object) =>
+      request(app)
+        .post("/student-applications/correction/submit")
+        .set("Authorization", authorization)
+        .send({ correctionRequestId: form.body.correctionRequestId, changes });
     const changes = { schoolName: "Escola Estadual Recife", "emergencyContact.phone": "81977776666" };
     await submit({ schoolName: changes.schoolName }).expect(400);
     expect((await view()).body.status).toBe(ApprovalStatus.CORRECTION_REQUESTED);
