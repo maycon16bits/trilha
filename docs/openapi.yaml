@@ -2,7 +2,7 @@ openapi: 3.1.2
 info:
   title: Trilha API
   version: 1.0.0
-  description: "API da plataforma Trilha para autenticação, convites e candidaturas de alunos."
+  description: "API da plataforma Trilha para autenticação, convites de alunos e professores e candidaturas de alunos."
 servers:
   - url: /
     description: Servidor que disponibiliza a especificação
@@ -10,6 +10,8 @@ tags:
   - name: Sistema
   - name: Autenticação
   - name: Convites
+  - name: Convites docentes
+  - name: Professores
   - name: Candidaturas
 paths:
   /health:
@@ -59,7 +61,10 @@ paths:
       operationId: authenticateUser
       tags: [Autenticação]
       summary: Entrar com e-mail e senha
-      description: O JWT expira em 15 minutos e contém o ID do usuário em sub e seu papel em role. O jti identifica a sessão.
+      description: >-
+        Envie apenas e-mail e senha. A API obtém o papel da conta no banco.
+        O JWT expira em 15 minutos e contém o ID do usuário em sub e seu papel em role. O jti identifica a sessão.
+        O professor usa o accessToken como Bearer em GET /teachers/me para consultar o próprio perfil.
       requestBody:
         required: true
         content:
@@ -500,6 +505,388 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "429":
           $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /teacher-invitations:
+    post:
+      operationId: createTeacherInvitation
+      tags: [Convites docentes]
+      summary: Emitir convite para professor
+      description: >-
+        Exige coordenador ativo com perfil de equipe. A API define o papel TEACHER e o emissor.
+        Informe apenas e-mail e telefone. A emissão não cria conta nem candidatura.
+        O e-mail deve estar livre de contas e de convites abertos de qualquer perfil.
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvitationRequest"
+            example:
+              email: professor@example.com
+              phone: "81999999999"
+      responses:
+        "201":
+          $ref: "#/components/responses/InvitationIssued"
+        "400":
+          description: Contatos inválidos ou campos extras, incluindo role e coordinatorId.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "409":
+          description: E-mail cadastrado (USER_EMAIL_ALREADY_EXISTS) ou convite aberto (INVITATION_ALREADY_OPEN).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    get:
+      operationId: listTeacherInvitations
+      tags: [Convites docentes]
+      summary: Listar convites docentes
+      description: >-
+        Apenas coordenadores ativos. Exibe os convites mais recentes primeiro, incluindo o histórico
+        de convites encerrados. O filtro de situação precede a paginação. A lista não contém tokens.
+      security:
+        - accessToken: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/TeacherInvitationStatus"
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: Página de convites docentes.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeacherInvitationList"
+        "400":
+          description: Status ou paginação inválidos.
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /teacher-invitations/{invitationId}:
+    parameters:
+      - $ref: "#/components/parameters/InvitationId"
+    get:
+      operationId: viewTeacherInvitation
+      tags: [Convites docentes]
+      summary: Consultar convite docente e recuperar o link original
+      description: >-
+        Apenas coordenadores ativos. O token original só é devolvido quando o convite está aberto
+        e o link pode ser recuperado. Consultar não modifica a validade.
+      security:
+        - accessToken: []
+      responses:
+        "200":
+          description: Detalhes e disponibilidade do link.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeacherInvitationDetails"
+        "400":
+          description: UUID inválido.
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "404":
+          description: Convite docente inexistente ou de outro perfil.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /teacher-invitations/{invitationId}/revoke:
+    parameters:
+      - $ref: "#/components/parameters/InvitationId"
+    post:
+      operationId: revokeTeacherInvitation
+      tags: [Convites docentes]
+      summary: Revogar convite docente aberto
+      description: >-
+        Apenas coordenadores ativos. Invalida o link, apaga a cópia cifrada e permite
+        criar um novo convite com os contatos corrigidos. Não requer corpo.
+      security:
+        - accessToken: []
+      responses:
+        "200":
+          description: Convite revogado sem substituição.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevokedInvitation"
+        "400":
+          description: UUID inválido.
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "404":
+          description: Convite docente inexistente ou de outro perfil.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Convite usado ou alterado por uma operação concorrente.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "410":
+          description: Convite expirado ou já revogado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /teacher-invitations/{invitationId}/reissue:
+    parameters:
+      - $ref: "#/components/parameters/InvitationId"
+    post:
+      operationId: reissueTeacherInvitation
+      tags: [Convites docentes]
+      summary: Reemitir convite docente aberto com link irrecuperável
+      description: >-
+        Exige coordenador ativo com perfil de equipe e link UNRECOVERABLE. Revoga o convite
+        anterior e cria outro na mesma transação, com os mesmos contatos e papel TEACHER.
+        Não requer corpo. Se o link estiver disponível, recupere-o nos detalhes do convite.
+      security:
+        - accessToken: []
+      responses:
+        "201":
+          $ref: "#/components/responses/InvitationIssued"
+        "400":
+          description: UUID inválido.
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "404":
+          description: Convite docente inexistente ou de outro perfil.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Link disponível (INVITATION_LINK_AVAILABLE), conta existente, convite usado ou conflito de atualização.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "410":
+          description: Convite expirado ou já revogado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /teacher-invitations/contacts:
+    post:
+      operationId: getTeacherInvitationContacts
+      tags: [Convites docentes]
+      summary: Consultar os contatos pelo token de convite docente
+      description: >-
+        Consulta pública para preencher e-mail e telefone bloqueados. Envie o token somente no corpo.
+        Consultas repetidas não consomem o convite. Limite de 20 consultas por IP por minuto.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationContactsRequest"
+            example:
+              token: <token-do-convite>
+      responses:
+        "200":
+          description: Somente os contatos do convite docente aberto.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationContacts"
+        "400":
+          description: >-
+            Corpo inválido ou convite indisponível. Tokens desconhecidos e convites de aluno,
+            usados, revogados ou expirados devolvem o mesmo erro INVALID_INVITATION.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error:
+                  code: INVALID_INVITATION
+                  message: Convite inválido
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /teacher-invitations/accept:
+    post:
+      operationId: acceptTeacherInvitation
+      tags: [Convites docentes]
+      summary: Aceitar convite e cadastrar professor
+      description: >-
+        Rota pública. Envie o token no corpo com o nome e a senha escolhidos pelo professor.
+        A API obtém e-mail e telefone do convite TEACHER. Uma transação cria a conta ativa
+        e o perfil de equipe vinculado, consome o convite e remove a cópia cifrada do token.
+        O professor pode entrar em POST /auth/login sem aguardar aprovação.
+        Limite de 20 tentativas por IP por minuto, independente da consulta de contatos.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcceptTeacherInvitationRequest"
+            example:
+              token: <token-do-convite-docente>
+              name: Ana Silva
+              password: SenhaExemplo123
+      responses:
+        "201":
+          description: Conta docente ativa, perfil de equipe criado e convite consumido.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [userId, role, status]
+                properties:
+                  userId:
+                    type: string
+                    format: uuid
+                  role:
+                    type: string
+                    const: TEACHER
+                  status:
+                    type: string
+                    const: ACTIVE
+              example:
+                userId: "76814b64-85c3-4746-ad36-025ed7d84b19"
+                role: TEACHER
+                status: ACTIVE
+        "400":
+          description: >-
+            Nome ou senha inválidos, campos extras, token desconhecido ou convite de outro perfil.
+            A API recusa e-mail, telefone, papel, status e campos de perfil no corpo do aceite.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Convite já usado, e-mail cadastrado ou conflito ao consumir o convite.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "410":
+          description: Convite expirado ou revogado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /teachers/me:
+    get:
+      operationId: viewMyTeacherProfile
+      tags: [Professores]
+      summary: Consultar o próprio perfil docente
+      description: >-
+        A API identifica o professor exclusivamente pela sessão criada em POST /auth/login.
+        A cada consulta, confere no banco se a conta está ativa, se o papel continua sendo TEACHER
+        e se existe um perfil de equipe vinculado à conta. O acesso independe de vínculo com turmas.
+      security:
+        - accessToken: []
+      responses:
+        "200":
+          description: Identificação e contatos atuais do professor autenticado.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyTeacherProfile"
+              example:
+                userId: "76814b64-85c3-4746-ad36-025ed7d84b19"
+                name: Ana Silva
+                email: teacher@example.com
+                phone: "81988888888"
+                role: TEACHER
+        "401":
+          description: >-
+            JWT ausente, inválido, expirado ou revogado. Também ocorre quando a conta
+            foi desativada, excluída ou perdeu o papel TEACHER após o login.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: O papel da sessão é diferente de TEACHER.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: A conta docente está ativa, mas não possui perfil de equipe vinculado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error:
+                  code: TEACHER_PROFILE_NOT_FOUND
+                  message: Perfil docente não encontrado
         "500":
           $ref: "#/components/responses/InternalError"
   /student-applications:
@@ -1081,6 +1468,13 @@ components:
       bearerFormat: JWT
       description: JWT retornado pelo login em accessToken.
   parameters:
+    InvitationId:
+      name: invitationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     StudentId:
       name: studentId
       in: path
@@ -1097,6 +1491,26 @@ components:
         type: string
         const: no-store
   responses:
+    InvitationIssued:
+      description: Convite criado com validade de sete dias. Use o token para compor o link do convidado.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [invitationId, token, expiresAt]
+            properties:
+              invitationId:
+                type: string
+                format: uuid
+              token:
+                type: string
+              expiresAt:
+                type: string
+                format: date-time
     RateLimited:
       description: Limite de tentativas atingido.
       headers:
@@ -1252,6 +1666,7 @@ components:
           format: password
     CreateInvitationRequest:
       type: object
+      additionalProperties: false
       required: [email, phone]
       properties:
         email:
@@ -1261,6 +1676,127 @@ components:
           type: string
           minLength: 1
           description: Telefone brasileiro com DDD. Pode incluir o código 55 e formatação.
+    InvitationContactsRequest:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          type: string
+          pattern: '^\S+$'
+          writeOnly: true
+    InvitationContacts:
+      type: object
+      additionalProperties: false
+      required: [email, phone]
+      properties:
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+    RevokedInvitation:
+      type: object
+      additionalProperties: false
+      required: [invitationId, status, revokedAt]
+      properties:
+        invitationId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          const: REVOKED
+        revokedAt:
+          type: string
+          format: date-time
+    TeacherInvitationStatus:
+      type: string
+      enum: [OPEN, USED, REVOKED, EXPIRED]
+    TeacherInvitationSummary:
+      type: object
+      required: [invitationId, email, status, createdAt, expiresAt]
+      properties:
+        invitationId:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        status:
+          $ref: "#/components/schemas/TeacherInvitationStatus"
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+    TeacherInvitationDetails:
+      allOf:
+        - $ref: "#/components/schemas/TeacherInvitationSummary"
+        - type: object
+          required: [phone, linkStatus, token]
+          properties:
+            phone:
+              type: string
+            linkStatus:
+              type: string
+              enum: [AVAILABLE, UNRECOVERABLE, CLOSED]
+            token:
+              type: [string, "null"]
+              description: Token original apenas para linkStatus AVAILABLE.
+      unevaluatedProperties: false
+    TeacherInvitationList:
+      type: object
+      additionalProperties: false
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeacherInvitationSummary"
+            unevaluatedProperties: false
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+    Pagination:
+      type: object
+      required: [page, limit, total, totalPages]
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+          description: Total de registros após a aplicação dos filtros.
+        totalPages:
+          type: integer
+          minimum: 0
+    AcceptTeacherInvitationRequest:
+      type: object
+      additionalProperties: false
+      required: [token, name, password]
+      properties:
+        token:
+          type: string
+          pattern: '^\S+$'
+          writeOnly: true
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+          pattern: '\S'
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          minLength: 8
+          maxLength: 72
+          pattern: '^(?=.*[A-Za-z])(?=.*\d)\S{8,72}$'
+          description: De 8 a 72 caracteres, incluindo uma letra de A a Z e um número, sem espaços.
     AcceptInvitationRequest:
       type: object
       required:
@@ -1321,23 +1857,7 @@ components:
           items:
             $ref: "#/components/schemas/StudentApplicationListItem"
         pagination:
-          type: object
-          required: [page, limit, total, totalPages]
-          properties:
-            page:
-              type: integer
-              minimum: 1
-            limit:
-              type: integer
-              minimum: 1
-              maximum: 100
-            total:
-              type: integer
-              minimum: 0
-              description: Total de registros após a aplicação dos filtros.
-            totalPages:
-              type: integer
-              minimum: 0
+          $ref: "#/components/schemas/Pagination"
     StudentApplicationListItem:
       type: object
       required: [invitationId, studentId, name, email, status, invitedAt, invitationExpiresAt, submittedAt, correction]
@@ -1378,6 +1898,24 @@ components:
             completedAt:
               type: [string, "null"]
               format: date-time
+    MyTeacherProfile:
+      type: object
+      additionalProperties: false
+      required: [userId, name, email, phone, role]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        role:
+          type: string
+          const: TEACHER
     MyStudentApplication:
       type: object
       required: [approvalStatus, status, rejectionReason, correction]

@@ -1,6 +1,6 @@
 # Trilha — Guia de tarefas do MVP
 
-**E1 concluída. Próxima entrega — [E2 · Entrada do professor](#e2).** Comece por **04B · [BE] Emitir convites docentes** e integre a interface em **04F**.
+**E1 concluída. Entrega atual — [E2 · Entrada do professor](#e2).** As tarefas **04B**, **05B** e **06B** aguardam validação. As interfaces correspondentes são **04F**, **05F** e **06F**.
 
 Este guia acompanha as tarefas do projeto. As regras de negócio ficam em [SPEC.md](./SPEC.md), as convenções em [AGENTS.md](./AGENTS.md) e os contratos da API em [OpenAPI](./docs/openapi.yaml).
 
@@ -90,7 +90,7 @@ Os três pares desta entrega estão concluídos. A correção usa a sessão do a
 
 **Referências** — RF-02, 04 e 05.
 
-Antes do aceite (05B e 05F), confirmar os campos do perfil em D18 e a ativação sem fila de aprovação em D22. A emissão do convite pode começar pelo par 04.
+No aceite docente, o professor informa nome e senha. A API obtém os contatos do convite e ativa a conta sem aprovação (D18 e D22).
 
 ### 04 · Convites para professores
 
@@ -98,6 +98,7 @@ Antes do aceite (05B e 05F), confirmar os campos do perfil em D18 e a ativação
   - **O que fazer** — Permitir que a coordenação crie, liste, consulte, revogue e reemita convites `TEACHER`. Preservar o fluxo `STUDENT` e oferecer a consulta dos contatos do convite docente válido.
   - **Por quê** — Separar a entrada de professores da aprovação de alunos e impedir a escolha indevida de perfil.
   - **Entregável** — A coordenação emite um convite docente e recupera seu link. A API rejeita e-mail já cadastrado, convite aberto duplicado e criação por outro perfil. Convites docentes ficam fora das candidaturas de alunos.
+  - **Situação** — Rotas em `/teacher-invitations` implementadas e documentadas. Aguardando validação dos testes, typecheck e lint.
 
 - [ ] **[FE] Convidar professores** · `04F` · Média
   - **O que fazer** — Adicionar à área da coordenação uma lista de convites docentes e um formulário com e-mail e telefone. Exibir situação e ações disponíveis nos detalhes.
@@ -110,9 +111,10 @@ Antes do aceite (05B e 05F), confirmar os campos do perfil em D18 e a ativação
   - **O que fazer** — Validar o convite `TEACHER`, obter os contatos dele e criar `User` e `StaffProfile` na mesma transação que consome o convite.
   - **Por quê** — Evitar contas sem perfil, duplicidade no aceite e criação indevida de cadastro estudantil.
   - **Entregável** — O aceite gera uma conta docente ativa conforme D22. Reutilização e convite de outro perfil são recusados. Falhas de gravação preservam o convite e não deixam conta parcial.
+  - **Situação** — `POST /teacher-invitations/accept` implementado e documentado. Aguardando validação dos testes, typecheck e lint.
 
 - [ ] **[FE] Cadastrar professor por convite** · `05F` · Média
-  - **O que fazer** — Exibir e-mail e telefone bloqueados, solicitar nome, senha e os campos definidos em D18 e tratar convites indisponíveis.
+  - **O que fazer** — Exibir e-mail e telefone bloqueados, solicitar nome e senha, enviar apenas `token`, `name` e `password` e tratar convites indisponíveis.
   - **Por quê** — Permitir que o professor crie a conta com os contatos previamente cadastrados.
   - **Entregável** — O professor conclui o cadastro e chega ao login docente. Um convite expirado, revogado ou usado apresenta orientação para o próximo passo.
 
@@ -122,6 +124,7 @@ Antes do aceite (05B e 05F), confirmar os campos do perfil em D18 e a ativação
   - **O que fazer** — Reutilizar a autenticação existente e consultar o próprio perfil docente pelo usuário da sessão. Conferir papel e conta ativa no banco.
   - **Por quê** — Permitir que a área docente identifique o professor com segurança.
   - **Entregável** — O professor recebe apenas seu perfil. A consulta recusa sessão inválida, conta inativa e outros papéis.
+  - **Situação** — `GET /teachers/me` implementado e documentado. Aguardando validação dos testes, typecheck e lint.
 
 - [ ] **[FE] Entrar na área do professor** · `06F` · Fácil
   - **O que fazer** — Incluir a opção Professor no login, tratar a sessão `TEACHER` e direcionar à página inicial docente.

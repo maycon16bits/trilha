@@ -1,8 +1,9 @@
 # SPEC — Plataforma de estudo e acompanhamento (curso pré-ENEM)
 
-Versão 1.3 — 27/11/2026. Fonte da verdade dos requisitos. Se o código divergir deste arquivo, um dos dois está errado: atualize aqui antes de mudar o comportamento.
+Versão 1.4 — 24/12/2026. Fonte da verdade dos requisitos. Se o código divergir deste arquivo, um dos dois está errado: atualize aqui antes de mudar o comportamento.
 
 **Histórico**
+- 1.4 (24/12/2026) — Cadastro docente por convite com nome e senha, contatos definidos pela coordenação e ativação imediata da conta (D18 e D22).
 - 1.3 (27/11/2026): contato de emergência obrigatório para todo aluno (substitui o `Guardian`; pode ou não ser o responsável); só a coordenação justifica falta, e o professor vê a justificativa e corrige lançamentos errados; enunciado do exercício em blocos ordenados (mínimo 3, o último é o enunciado); consentimento do responsável do menor passa a ser automático até a D24; esclarecido que a conta nasce no envio do formulário do convite; D14 e D15 decididas (política de senha e scrypt).
 - 1.2 (22/11/2026): entrada de usuários por **convite exclusivo** (sem cadastro público); sem confirmação de e-mail (o e-mail só serve para login); aprovação do aluno pela coordenação mantida; professor entra por convite do tipo `TEACHER`; nova tabela `invitations`; `users.status` reduzido a `ACTIVE` e `INACTIVE`.
 - 1.1 (22/11/2026): usuário dividido em `users` + perfis (`students`, `staff_profiles`); dados escolares do aluno; status separado em status da conta e aprovação do aluno; modelo de dados agora referencia o `schema.prisma`; ADR substituído por decisões registradas neste arquivo (§9).
@@ -75,7 +76,9 @@ Não existe cadastro público: toda conta nasce de um **convite exclusivo**, cri
 6. Enquanto o aluno não for aprovado, ele consegue entrar, mas só vê a tela "aguardando aprovação". Aprovado, acessa a plataforma.
 
 ### 4.2 Professores e coordenação
-O fluxo é o mesmo convite, com tipo `TEACHER`: a coordenação informa e-mail e telefone, envia o link, o professor abre, vê e-mail e telefone bloqueados e preenche nome, senha e dados do perfil. A conta nasce `ACTIVE`, sem fila de aprovação (D22). Convite para novos coordenadores (`COORDINATOR`) fica para o futuro; o primeiro coordenador vem de seed. Professor e coordenação compartilham o mesmo perfil (`staff_profiles`); o papel está em `users.role`.
+A coordenação cria o convite `TEACHER` com e-mail e telefone e envia o link. O professor vê os contatos bloqueados e preenche nome e senha. No aceite, a API recebe apenas `token`, `name` e `password`. O nome, os contatos do convite e o hash da senha ficam em `users`. A mesma transação cria o registro em `staff_profiles` vinculado pelo ID da conta e consome o convite. A conta nasce `ACTIVE`, sem fila de aprovação (D18 e D22).
+
+Professor e coordenação compartilham o mesmo tipo de perfil (`staff_profiles`). O papel fica em `users.role`. Convites para novos coordenadores (`COORDINATOR`) ficam para o futuro. O primeiro coordenador vem de seed.
 
 ### 4.3 Ano letivo
 1. A coordenação mantém um **catálogo de disciplinas** (livre, sem lista fixa).
@@ -98,7 +101,7 @@ O aluno entrega o papel ao professor de redação. O professor fotografa, sobe n
 - RF-01 Cadastro do aluno pelo link de convite: e-mail e telefone vêm do convite e não podem ser alterados; o aluno informa nome, senha, data de nascimento, escolaridade, escola em que estuda ou estudou e o contato de emergência obrigatório (RN-24).
 - RF-02 Coordenação cria convites individuais (e-mail e telefone, para aluno ou professor), vê o estado de cada um (aberto, usado, revogado, expirado), revoga e reemite.
 - RF-03 Coordenação lista os alunos pendentes, confere os dados no painel, aprova ou rejeita com motivo.
-- RF-04 Cadastro do professor pelo link de convite do tipo `TEACHER` (mesmas regras do RF-01).
+- RF-04 Cadastro do professor pelo link de convite do tipo `TEACHER`, conforme §4.2. O professor define nome e senha e recebe uma conta ativa vinculada a um perfil de equipe.
 - RF-05 Login, logout e recuperação de senha. (Em qual etapa entra a recuperação: D16.)
 - RF-06 Coordenação pode inativar usuários. (Etapa: D16.)
 
@@ -189,7 +192,7 @@ Nomes de tabela em inglês, `snake_case`; colunas em `snake_case` no banco e `ca
 - `users`: id, role, status (`ACTIVE`, `INACTIVE`), name, email (único, já normalizado, só para login), password_hash, phone, timestamps.
 - `students` (1:1 com `users`): birth_date, education_level, school_name, school_situation (`STUDYING` ou `FINISHED`), school_type (opcional), approval_status, approved_by, approved_at, rejection_reason, timestamps.
 - `emergency_contacts` (1:1 com `students`, obrigatório): name, relationship, phone, is_guardian (indica se é o responsável pelo aluno). Sem campos de consentimento por enquanto (D24).
-- `staff_profiles` (1:1 com `users`): qualification, hired_at, timestamps. Campos além desses: D18.
+- `staff_profiles` (1:1 com `users`) guarda `qualification`, `hired_at` e os timestamps. Formação e contratação ficam nulas no aceite docente (D18).
 - `invitations`: role, email, phone (os dois travados para o convidado), token_hash, invited_by (→ `staff_profiles`), expires_at, used_at, revoked_at, user_id (conta criada ao aceitar).
 - `auth_tokens`: user_id, type (hoje só `PASSWORD_RESET`, reservado para D16), token_hash, expires_at, used_at.
 
@@ -277,11 +280,11 @@ Não há pasta de ADR: o projeto tem uma pessoa só, então as decisões ficam r
 | D15 | Algoritmo de hash de senha: scrypt (`node:crypto`), com salt aleatório e parâmetros (`N`, `r`, `p`) guardados no próprio texto do hash, em `users.password_hash`. | **Decidida** (implementada) |
 | D16 | RF-05 (recuperação de senha) e RF-06 (inativar usuário): entram na Etapa 1 ou na 2? Atenção: como o e-mail não é verificado (RN-23), a recuperação por e-mail só é segura se o e-mail do convite estiver certo; alternativa é a coordenação reemitir um convite de redefinição. | **Aberta** |
 | D17 | Primeiro acesso do professor: convite do tipo `TEACHER` (o professor define a própria senha ao aceitar). | **Decidida** (§4.2) |
-| D18 | Campos de `staff_profiles` além de `qualification` e `hired_at`. | **Aberta** |
+| D18 | No aceite docente, `users` guarda nome, e-mail, telefone e hash da senha. `staff_profiles` usa o mesmo ID e inicia com `qualification` e `hired_at` nulos. O formulário não solicita outros dados. | **Decidida** (§4.2) |
 | D19 | Casos de uso usam decorators do `typedi` (a camada application passa a depender dele) ou são classes simples ligadas num composition root. | **Aberta** (T1.6) |
 | D20 | Migration inicial com o schema inteiro ou tabelas criadas por etapa. | **Decidida:** schema inteiro; mudanças futuras viram novas migrations (não há banco em produção) |
 | D21 | Aluno rejeitado: o fim do processo, ou ele pode corrigir os dados e reenviar? Se puder reenviar, o convite já usado não serve e é preciso um fluxo de correção (ou a coordenação emite novo convite). | **Aberta** (T1.8d) |
-| D22 | Professor não passa por aprovação: a conta nasce `ACTIVE` ao aceitar o convite, já que a coordenação o convidou diretamente. | **Premissa** (confirmar) |
+| D22 | A conta do professor nasce `ACTIVE` ao aceitar o convite docente, sem fila de aprovação. | **Decidida** (§4.2) |
 | D23 | Validade do convite: sugestão de 7 dias, configurável por variável de ambiente. | **Aberta** (T1.6) |
 | D24 | Consentimento do responsável (RN-17): por enquanto o responsável autoriza automaticamente e nada é registrado; o menor preenche o formulário sozinho. A regra pode mudar depois de conversar com o curso e, se possível, com um advogado (por exemplo, exigir que o contato de emergência seja o responsável e registrar o consentimento, o que exigiria nova migration). | **Aberta** (aguardando o curso) |
 | D25 | Tipos de bloco do enunciado (RN-26): título da questão, subtítulo, texto, imagem, fonte e enunciado são candidatos. Falta definir a lista final, se o título é sempre o primeiro bloco, o que conta como "conteúdo" (ao menos um bloco de texto ou imagem?) e se "texto + fonte" são um ou dois blocos. | **Aberta** (Etapa 3, exercícios) |
