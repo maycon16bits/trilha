@@ -2,16 +2,22 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { apiRequest, sessionCookie } from "./api";
+import { apiRequest, readSessionClaims, sessionCookie } from "./api";
 
 type LoginState = { error?: string };
+
+const home = {
+  COORDINATOR: "/candidaturas",
+  TEACHER: "/professor",
+  STUDENT: "/aluno",
+} as const;
 
 export async function login(_: LoginState, form: FormData): Promise<LoginState> {
   const email = String(form.get("email") ?? "").trim();
   const password = String(form.get("password") ?? "");
   const role = form.get("role");
 
-  if (!email || !password || (role !== "COORDINATOR" && role !== "STUDENT")) {
+  if (!email || !password || (role !== "COORDINATOR" && role !== "STUDENT" && role !== "TEACHER")) {
     return { error: "Informe seu e-mail e sua senha." };
   }
 
@@ -31,24 +37,18 @@ export async function login(_: LoginState, form: FormData): Promise<LoginState> 
     return { error: "O login está indisponível. Tente novamente em instantes." };
   }
 
-  let accessToken: string;
-  let claims: { role?: string; exp?: number };
-  try {
-    const result = await response.json();
-    if (typeof result.accessToken !== "string") throw new Error("Token ausente");
-    accessToken = result.accessToken;
-    const payload = accessToken.split(".")[1];
-    claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-  } catch {
+  const result = await response.json().catch(() => null);
+  const accessToken: unknown = result?.accessToken;
+  const claims = typeof accessToken === "string" ? readSessionClaims(accessToken) : null;
+  if (typeof accessToken !== "string" || !claims) {
     return { error: "A API retornou uma resposta de login inválida." };
   }
 
-  // O papel orienta a interface. A API valida o JWT ao servir cada área.
   if (claims.role !== role) {
     await revoke(accessToken);
     return { error: "Esta conta não pertence à área selecionada." };
   }
-  const maxAge = Math.min(900, Math.floor((claims.exp ?? 0) - Date.now() / 1000));
+  const maxAge = Math.min(900, Math.floor((claims.expiresAt - Date.now()) / 1000));
   if (!Number.isFinite(maxAge) || maxAge <= 0) {
     return { error: "A sessão expirou. Entre novamente." };
   }
@@ -63,7 +63,7 @@ export async function login(_: LoginState, form: FormData): Promise<LoginState> 
     path: "/",
     maxAge,
   });
-  redirect(role === "STUDENT" ? "/aluno" : "/candidaturas");
+  redirect(home[role]);
 }
 
 async function revoke(token: string) {
@@ -76,8 +76,11 @@ async function revoke(token: string) {
 export async function logout() {
   const store = await cookies();
   const token = store.get(sessionCookie)?.value;
+  const teacher = token && readSessionClaims(token)?.role === "TEACHER";
   const response = token ? await revoke(token) : null;
   store.delete(sessionCookie);
-  if (token && !response?.ok && response?.status !== 401) redirect("/?sessao=desconectada");
-  redirect("/");
+  if (token && !response?.ok && response?.status !== 401) {
+    redirect(teacher ? "/?area=professor&sessao=desconectada" : "/?sessao=desconectada");
+  }
+  redirect(teacher ? "/?area=professor" : "/");
 }
