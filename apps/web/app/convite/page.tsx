@@ -18,7 +18,7 @@ export default function InvitationPage() {
         <p className="overline">Inscrição · Pré-vestibular Trilha</p>
         <h1>Criar conta de aluno</h1>
         <p className="intro">Preencha seus dados para enviar a candidatura à coordenação.</p>
-        <InvitationRegistration />
+        <InvitationRegistration kind="student" />
       </main>
     </div>
   );

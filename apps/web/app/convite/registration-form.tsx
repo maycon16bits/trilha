@@ -1,8 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import { startTransition, useActionState, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { getInvitationContacts, registerStudent, type InvitationContacts } from "./actions";
+import { startTransition, useActionState, type FormEvent } from "react";
+import type { InvitationKind } from "../_coordinator/invitations";
+import { formatPhone } from "../format-phone";
+import { registerStudent, registerTeacher } from "./actions";
+import { InvitationReader, UnavailableInvitation, type InvitationData } from "./invitation-reader";
 
 const educationLevels = {
   HIGH_SCHOOL_1: "1º ano do Ensino Médio",
@@ -14,87 +16,17 @@ const educationLevels = {
   OTHER: "Outro",
 };
 
-function subscribeToFragment(callback: () => void) {
-  window.addEventListener("hashchange", callback);
-  return () => window.removeEventListener("hashchange", callback);
-}
-
-function readInvitationToken() {
-  const tokens = new URLSearchParams(window.location.hash.slice(1)).getAll("token");
-  return tokens.length === 1 && tokens[0].length <= 256 ? tokens[0] : "";
-}
-
-export function InvitationRegistration() {
-  // O fragmento não é enviado ao servidor em uma requisição GET.
-  const token = useSyncExternalStore(subscribeToFragment, readInvitationToken, () => null);
-
-  if (token === null) return <p role="status" className="notice">Carregando convite…</p>;
-  if (!token) return <UnavailableInvitation message="Abra o link de convite enviado pela coordenação para criar sua conta." />;
-
-  return <InvitationDetails key={token} token={token} />;
-}
-
-function InvitationDetails({ token }: { token: string }) {
-  const [contacts, setContacts] = useState<InvitationContacts | null>(null);
-  const request = useRef<Promise<InvitationContacts> | null>(null);
-
-  useEffect(() => {
-    if (contacts) return;
-    let active = true;
-    request.current ??= getInvitationContacts(token);
-    request.current.then(
-      (result) => { if (active) setContacts(result); },
-      () => { if (active) setContacts({ status: "error" }); },
-    );
-    return () => { active = false; };
-  }, [token, contacts]);
-
-  function retry() {
-    request.current = null;
-    setContacts(null);
-  }
-
-  if (!contacts) return <p role="status" className="notice">Carregando convite…</p>;
-  if (contacts.status === "unavailable") {
-    return <UnavailableInvitation message="Este convite não está disponível. Solicite um novo link à coordenação." />;
-  }
-  if (contacts.status !== "ready") {
-    return (
-      <section className="panel student-panel">
-        <h2>Não foi possível carregar os contatos</h2>
-        <p className="notice error" role="alert">
-          {contacts.status === "rate-limited"
-            ? "Muitas tentativas. Aguarde um minuto e tente novamente."
-            : "Confira sua conexão e tente novamente."}
-        </p>
-        <div className="student-panel-actions">
-          <button type="button" onClick={retry}>Tentar novamente</button>
-        </div>
-      </section>
-    );
-  }
-
-  return <RegistrationForm token={token} email={contacts.email} phone={contacts.phone} />;
-}
-
-function UnavailableInvitation({ message }: { message: string }) {
+export function InvitationRegistration({ kind }: { kind: InvitationKind }) {
   return (
-    <section className="panel student-panel">
-      <h2>Convite indisponível</h2>
-      <p className="notice error" role="alert">{message}</p>
-      <Link className="registration-login-link" href="/?area=aluno">Ir para o login</Link>
-    </section>
+    <InvitationReader kind={kind}>
+      {(invitation) => <RegistrationForm kind={kind} {...invitation} />}
+    </InvitationReader>
   );
 }
 
-function formatPhone(phone: string) {
-  return phone.replace(/^(55)?(\d{2})(\d{4,5})(\d{4})$/, (_, country, area, first, last) =>
-    `${country ? "+55 " : ""}(${area}) ${first}-${last}`,
-  );
-}
-
-function RegistrationForm({ token, email, phone }: { token: string; email: string; phone: string }) {
-  const [state, submit, pending] = useActionState(registerStudent, {});
+function RegistrationForm({ token, email, phone, kind }: InvitationData & { kind: InvitationKind }) {
+  const teacher = kind === "teacher";
+  const [state, submit, pending] = useActionState(teacher ? registerTeacher : registerStudent, {});
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -105,7 +37,7 @@ function RegistrationForm({ token, email, phone }: { token: string; email: strin
     startTransition(() => submit(form));
   }
 
-  if (state.unavailable) return <UnavailableInvitation message={state.error ?? "Convite indisponível."} />;
+  if (state.unavailable) return <UnavailableInvitation kind={kind} message={state.error ?? "Convite indisponível."} />;
 
   return (
     <form method="post" onSubmit={handleSubmit} className="panel registration-form">
@@ -140,21 +72,51 @@ function RegistrationForm({ token, email, phone }: { token: string; email: strin
           <label className="registration-full">Nome completo
             <input name="name" autoComplete="name" required maxLength={150} placeholder="Seu nome completo" />
           </label>
-          <label>Data de nascimento
-            <input name="birthDate" type="date" autoComplete="bday" required />
-          </label>
+          {!teacher && (
+            <label>Data de nascimento
+              <input name="birthDate" type="date" autoComplete="bday" required />
+            </label>
+          )}
           <div className="registration-full registration-password">
-            <label>Crie uma senha
-              <input name="password" type="password" autoComplete="new-password" required minLength={8} maxLength={72} pattern="(?=.*[A-Za-z])(?=.*[0-9])\S{8,72}" aria-describedby="password-hint" />
+            <label className={teacher ? "registration-full" : undefined}>Crie uma senha
+              <input
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+                maxLength={72}
+                pattern="(?=.*[A-Za-z])(?=.*[0-9])\S{8,72}"
+                aria-describedby="password-hint"
+              />
             </label>
-            <label>Confirme a senha
-              <input name="passwordConfirmation" type="password" autoComplete="new-password" required minLength={8} maxLength={72} />
-            </label>
+            {!teacher && (
+              <label>Confirme a senha
+                <input name="passwordConfirmation" type="password" autoComplete="new-password" required minLength={8} maxLength={72} />
+              </label>
+            )}
             <p id="password-hint" className="registration-hint">De 8 a 72 caracteres, com letras e números, sem espaços.</p>
           </div>
         </div>
       </fieldset>
-      <fieldset disabled={pending}>
+      {!teacher && <StudentFields disabled={pending} />}
+      {state.error && <p className="notice error" role="alert">{state.error}</p>}
+      <footer className="registration-footer">
+        <p>{teacher
+          ? "Você poderá entrar assim que criar sua conta."
+          : "Após enviar a inscrição, acompanhe a análise na área do aluno."}</p>
+        <button className="primary" disabled={pending}>
+          {pending ? "Enviando…" : teacher ? "Criar conta" : "Criar conta e enviar inscrição"}
+        </button>
+      </footer>
+    </form>
+  );
+}
+
+function StudentFields({ disabled }: { disabled: boolean }) {
+  return (
+    <>
+      <fieldset disabled={disabled}>
         <legend>Dados escolares</legend>
         <div className="registration-fields">
           <label>Escolaridade
@@ -182,7 +144,7 @@ function RegistrationForm({ token, email, phone }: { token: string; email: strin
           </label>
         </div>
       </fieldset>
-      <fieldset disabled={pending}>
+      <fieldset disabled={disabled}>
         <legend>Contato de emergência</legend>
         <div className="registration-fields">
           <label className="registration-full">Nome do contato
@@ -200,13 +162,6 @@ function RegistrationForm({ token, email, phone }: { token: string; email: strin
           </label>
         </div>
       </fieldset>
-      {state.error && <p className="notice error" role="alert">{state.error}</p>}
-      <footer className="registration-footer">
-        <p>Após enviar a inscrição, acompanhe a análise na área do aluno.</p>
-        <button className="primary" disabled={pending}>
-          {pending ? "Enviando…" : "Criar conta e enviar inscrição"}
-        </button>
-      </footer>
-    </form>
+    </>
   );
 }
