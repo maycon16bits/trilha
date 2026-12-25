@@ -132,7 +132,7 @@ const noSubject = () =>
     "book",
     "Nenhuma disciplina ativa",
     "A coordenação precisa vincular você a uma disciplina em uma turma ativa.",
-    goBtn("minhas-turmas", "Minhas turmas"),
+    goBtn("my-classes", "Minhas turmas"),
   );
 function preview(q) {
   return `<article class="preview">${q.blocks
@@ -153,7 +153,7 @@ function questionRow(q) {
     <div><h3>${esc(qTitle(q))}</h3><p class="hint">${esc(qLabel(q))}</p></div></div>
     ${q.archived ? pill("Arquivada") : ""}${action("preview:" + q.id, "Ver questão", "eye", "compact")}</div>`;
 }
-views.banco = {
+views["question-bank"] = {
   role: "teacher",
   page: () => {
     const subjects = teacherSubjects();
@@ -182,7 +182,7 @@ views.banco = {
         "Exercícios",
         "Banco de questões",
         "Reutilize questões da mesma disciplina em diferentes turmas.",
-        subjects.length ? goBtn("questao", "Nova questão", "plus", "primary") : "",
+        subjects.length ? goBtn("question", "Nova questão", "plus", "primary") : "",
       ) +
         (subjects.length
           ? `<section class="panel"><div class="filters">${search("Buscar por título ou assunto")}
@@ -199,7 +199,7 @@ views.banco = {
 actions.preview = (id) => {
   const q = byId(db.questions, id);
   if (!accessible(q)) return;
-  const manage = route === "banco" && q.author === user.id;
+  const manage = route === "question-bank" && q.author === user.id;
   popup(
     "Detalhes da questão",
     `<p>${esc(qLabel(q))}</p><div class="panel">${preview(q)}</div>
@@ -208,7 +208,7 @@ actions.preview = (id) => {
     ${
       manage
         ? `<div class="actions end">${action("archive:" + id, q.archived ? "Restaurar" : "Arquivar", "archive")}
-      ${q.archived ? "" : goBtn("questao/" + q.id, "Editar questão", "edit", "primary")}</div>`
+      ${q.archived ? "" : goBtn("question/" + q.id, "Editar questão", "edit", "primary")}</div>`
         : ""
     }`,
   );
@@ -378,7 +378,7 @@ async function loadImage(input) {
     canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     bitmap.close();
     b.value = canvas.toDataURL("image/webp", 0.88);
-    if (route === "questao") refreshBlocks();
+    if (route === "question") refreshBlocks();
   } catch {
     error("Não foi possível abrir a imagem. Escolha outro arquivo.", parent);
   }
@@ -407,19 +407,19 @@ function bindEditor() {
     if (e.target.type === "file") loadImage(e.target);
   };
 }
-views.questao = {
+views.question = {
   role: "teacher",
   page: () => {
     const subjects = teacherSubjects();
     const old = byId(db.questions, param);
-    if (!subjects.length || (param && (!accessible(old) || old.author !== user.id || old.archived))) return go("banco");
+    if (!subjects.length || (param && (!accessible(old) || old.author !== user.id || old.archived))) return go("question-bank");
     question = old ? clone(old) : blankQuestion(subjects[0].id);
     const q = question;
     afterRender = bindEditor;
     return shell(
       "Banco de questões",
       "Editor",
-      backLink("banco", "Banco de questões") +
+      backLink("question-bank", "Banco de questões") +
         heading(
           "Exercícios",
           param ? "Editar questão" : "Nova questão",
@@ -443,7 +443,7 @@ views.questao = {
           <div id="blocks"></div><div class="actions">${["text", "image", "subtitle", "source"].map((t) => action("addBlock:" + t, types[t], "plus", "compact")).join("")}</div>`,
         )}
         ${panel("Alternativas", `<p class="hint">Marque uma única resposta correta.</p><div id="choices"></div>${action("addChoice", "Alternativa", "plus", "compact")}`)}
-        ${errorBox}<div class="actions end">${goBtn("banco", "Cancelar")}${submit("Salvar questão", "check")}</div>
+        ${errorBox}<div class="actions end">${goBtn("question-bank", "Cancelar")}${submit("Salvar questão", "check")}</div>
       </div><aside class="panel floating"><div class="between"><h2>Prévia do aluno</h2>${icon("eye")}</div><div id="preview"></div></aside>
     </form>`,
     );
@@ -474,7 +474,7 @@ forms.question = () => {
   if (q.id) Object.assign(byId(db.questions, q.id), q);
   else db.questions.unshift({ ...q, id: uid() });
   save("Questão salva no banco.");
-  go("banco");
+  go("question-bank");
 };
 
 function listAccess(l, write = false) {
@@ -494,10 +494,10 @@ function listRow(l) {
     <div class="person grow">${badge(l.published ? "list" : "edit", l.published ? "mint" : "gold")}
       <div><h3>${esc(l.title)}</h3><p>${esc(subjectName(l.subject))} · ${esc(groupName(byId(db.groups, l.group)))}</p>
       <div class="meta"><span>${icon("calendar", 16)}${l.lesson ? date(l.lesson) : "Sem data"}</span><span>${icon("layers", 16)}${itemCount(l)}</span></div>
-      </div></div>${listStatus(l)}${goBtn("lista/" + l.id, edit ? "Editar lista" : "Ver lista", "", "compact")}
+      </div></div>${listStatus(l)}${goBtn("question-list/" + l.id, edit ? "Editar lista" : "Ver lista", "", "compact")}
     </div>`;
 }
-views.listas = {
+views["question-lists"] = {
   role: "teacher",
   page: () => {
     const lists = db.lists.filter((l) => listAccess(l));
@@ -532,7 +532,7 @@ views.listas = {
         "Organize as questões de cada aula e publique para suas turmas.",
         subjects.length ? action("newList", "Nova lista", "plus", "primary") : "",
       ) +
-        `<section class="panel roster"><div class="sticky"><div class="between"><h2>Minhas listas</h2>${goBtn("banco", "Banco de questões", "library", "plain")}</div>
+        `<section class="panel roster"><div class="sticky"><div class="between"><h2>Minhas listas</h2>${goBtn("question-bank", "Banco de questões", "library", "plain")}</div>
       <div class="filters">${search("Buscar lista ou disciplina")}
       ${dropdown("group", "Turma", [["", "Todas as turmas"], ...ownGroups().map((g) => [g.id, groupName(g)])])}
       ${dropdown("status", "Situação", [
@@ -544,7 +544,7 @@ views.listas = {
     );
   },
 };
-actions.newList = (group, subject) => go("lista/nova/" + (group || "") + "-" + (subject || ""));
+actions.newList = (group, subject) => go("question-list/new/" + (group || "") + "-" + (subject || ""));
 function listSummary(l) {
   return pairs([
     ["Turma", groupName(byId(db.groups, l.group))],
@@ -637,18 +637,18 @@ function bindList() {
   };
   updateItems();
 }
-views.lista = {
+views["question-list"] = {
   role: "teacher",
   page: () => {
     const groups = ownGroups().filter((g) => !g.closed);
     const old = byId(db.lists, param);
-    if ((old && !listAccess(old)) || (!old && (!groups.length || param !== "nova"))) return go("listas");
+    if ((old && !listAccess(old)) || (!old && (!groups.length || param !== "new"))) return go("question-lists");
     if (old && !listAccess(old, true)) {
       const g = byId(db.groups, old.group);
       return shell(
         "Listas",
         "Detalhes",
-        backLink("listas", "Minhas listas") +
+        backLink("question-lists", "Minhas listas") +
           heading("Exercícios", old.title, "", listStatus(old)) +
           (g.closed ? readOnly : "") +
           panel("Dados da lista", listSummary(old)) +
@@ -671,7 +671,7 @@ views.lista = {
     return shell(
       "Listas",
       "Editor",
-      backLink("listas", "Minhas listas") +
+      backLink("question-lists", "Minhas listas") +
         heading(
           "Exercícios",
           old ? "Editar lista" : "Nova lista",
@@ -723,7 +723,7 @@ function storeList(publish) {
   if (list.id) Object.assign(byId(db.lists, list.id), list);
   else db.lists.unshift({ ...list, id: uid() });
   save(publish ? "Lista publicada para a turma." : "Rascunho salvo.");
-  go("listas");
+  go("question-lists");
 }
 forms.list = () => storeList(false);
 actions.publish = () => {

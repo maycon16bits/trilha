@@ -77,7 +77,7 @@ const phoneText = (digits) =>
     /^(55)?(\d{2})(\d{4,5})(\d{4})$/,
     (_, country, ddd, start, end) => (country ? "+55 " : "") + "(" + ddd + ") " + start + "-" + end,
   );
-const invitationLink = (id) => location.href.split("#")[0] + "#convite/" + id;
+const invitationLink = (id) => location.href.split("#")[0] + "#invitation/" + id;
 let invitationFilter = "",
   invitationSearch = "",
   invitationPage = 1;
@@ -112,7 +112,7 @@ function invitationTable() {
   for (const card of document.querySelectorAll(".metric"))
     card.setAttribute("aria-pressed", card.dataset.action === "filter:" + invitationFilter);
 }
-views.convites = {
+views["teacher-invitations"] = {
   role: "coord",
   page: () => {
     const cards = [
@@ -210,7 +210,7 @@ actions.invitation = (id) => {
       ? (link
           ? `<section class="panel stack"><h3>Link de cadastro</h3>
       <input readonly id="url" aria-label="Link de cadastro" value="${esc(invitationLink(id))}">
-      <div class="actions">${action("copy:" + id, "Copiar link", "copy", "primary")}${goBtn("convite/" + id, "Abrir convite", "mark")}</div>
+      <div class="actions">${action("copy:" + id, "Copiar link", "copy", "primary")}${goBtn("invitation/" + id, "Abrir convite", "mark")}</div>
       <p class="hint">Compartilhe o link apenas com a pessoa convidada.</p></section>`
           : `<section class="panel stack"><h3>Link indisponível</h3><p>O link original não pode ser recuperado. Reemita o convite para gerar outro.</p>
       ${action("reissue:" + id, "Reemitir convite", "reset", "primary")}</section>`) +
@@ -267,7 +267,7 @@ actions.replaceInvite = (id) => {
 };
 actions.sample = () => {
   const sample = db.invites.find((i) => i.state === "open" && statusOf(i) === "open");
-  if (sample) go("convite/" + sample.id);
+  if (sample) go("invitation/" + sample.id);
   else {
     startAs("c1");
     toast("Crie um convite para visualizar o cadastro.");
@@ -289,7 +289,7 @@ function unavailable(i) {
     ) + goBtn("login/teacher", "Ir para o login", "next", "primary"),
   );
 }
-views.convite = {
+views.invitation = {
   page: () => {
     const i = byId(db.invites, param);
     if (!i || i.state !== "open" || statusOf(i) !== "open") return unavailable(i);
@@ -325,16 +325,16 @@ forms.registration = ({ name, password }, id) => {
   i.state = "used";
   save();
   useAccount(null);
-  go("login/teacher/criada");
+  go("login/teacher/created");
 };
 views.login = {
   page: () => {
     const role = Object.hasOwn(roles, param) ? param : "teacher";
-    const email = subpage === "criada" && registeredEmail ? registeredEmail : byId(db.people, examples[role]).email;
+    const email = subpage === "created" && registeredEmail ? registeredEmail : byId(db.people, examples[role]).email;
     return `<div class="login"><section class="cover">${brand}<div><div class="cover-title">Seu caminho começa aqui.</div>
     <p>Pré-vestibular Trilha</p></div></section><main class="login-body">
     <div class="overline">Portal de acesso</div><h1>Entrar no Trilha</h1>
-    ${subpage === "criada" ? '<p class="notice">Conta criada! Entre com o e-mail do convite.</p>' : subpage === "expirada" ? '<p class="notice">Sua sessão expirou. Entre novamente.</p>' : ""}
+    ${subpage === "created" ? '<p class="notice">Conta criada! Entre com o e-mail do convite.</p>' : subpage === "expired" ? '<p class="notice">Sua sessão expirou. Entre novamente.</p>' : ""}
     <div class="tabs">${Object.entries(roles)
       .map(([key, label]) => goBtn("login/" + key, label, "", "", `aria-pressed="${role === key}"`))
       .join("")}</div>
@@ -342,7 +342,7 @@ views.login = {
       ${field("E-mail", "email", email, "type=email required autocomplete=off")}
       ${field("Senha", "password", "", "type=password required autocomplete=off")}
       ${errorBox}${submit("Entrar")}<p class="hint">Demonstração local. Use qualquer senha fictícia. A senha não fica salva.</p>
-    </form><hr>${goBtn("inicio", "Ver protótipos", "back", "plain")}</main></div>`;
+    </form><hr>${goBtn("home", "Ver protótipos", "back", "plain")}</main></div>`;
   },
 };
 forms.login = ({ email }, role) => {

@@ -75,7 +75,7 @@ function classCard(g) {
   const teacher = user.role === "teacher",
     coord = user.role === "coord";
   const lessons = teacher ? ownLessons(g) : g.lessons;
-  const path = coord ? "turma/" + g.id : teacher ? "aula/" + g.id : "aluno/" + g.id;
+  const path = coord ? "class-group/" + g.id : teacher ? "lesson/" + g.id : "student/" + g.id;
   return `<a class="class-card" href="#${path}"><div class="art">${landscape(g.art)}<b>Noturno</b></div>
     <div class="card-body"><div class="between">${statusPill(g)}${icon(g.closed ? "lock" : "next")}</div><h2>${esc(g.name)}</h2>
     ${
@@ -137,8 +137,8 @@ function groupsView() {
         : empty("cap", "Nenhuma turma vinculada", emptyText)),
   );
 }
-views.turmas = { role: "coord", page: groupsView };
-views["minhas-turmas"] = { role: "teacher", page: groupsView };
+views["class-groups"] = { role: "coord", page: groupsView };
+views["my-classes"] = { role: "teacher", page: groupsView };
 actions.newGroup = () => {
   let nextYear = year;
   while (db.groups.some((g) => g.year === nextYear)) nextYear++;
@@ -159,7 +159,7 @@ forms.group = (values) => {
   const group = annualGroup(uid(), schoolYear);
   db.groups.unshift(group);
   save("Turma criada.");
-  go("turma/" + group.id);
+  go("class-group/" + group.id);
 };
 function subjectUses(id) {
   return db.groups.filter((g) => g.lessons.some((l) => l.subject === id));
@@ -169,7 +169,7 @@ function linked(id) {
     subjectUses(id).length || db.topics.some((t) => t.subject === id) || db.questions.some((q) => q.subject === id)
   );
 }
-views.disciplinas = {
+views.subjects = {
   role: "coord",
   page: () => {
     afterRender = () => {
@@ -267,16 +267,16 @@ function grade(g) {
     edit ? action("assign", "Adicionar disciplina", "plus", "primary compact") : "",
   );
 }
-views.turma = {
+views["class-group"] = {
   role: "coord",
   page: () => {
     const g = byId(db.groups, param);
-    if (!g) return go("turmas");
-    const roster = subpage === "alunos";
+    if (!g) return go("class-groups");
+    const roster = subpage === "students";
     return shell(
       "Turmas",
       g.name,
-      backLink("turmas", "Todas as turmas") +
+      backLink("class-groups", "Todas as turmas") +
         heading(
           "Pré-universitário · Noturno",
           g.name,
@@ -287,8 +287,8 @@ views.turma = {
         ) +
         (g.closed ? readOnly : "") +
         `<div class="tabs underline">
-      ${goBtn("turma/" + g.id, "Grade", "book", "", `aria-pressed="${!roster}"`)}
-      ${goBtn("turma/" + g.id + "/alunos", "Alunos", "users", "", `aria-pressed="${roster}"`)}</div>` +
+      ${goBtn("class-group/" + g.id, "Grade", "book", "", `aria-pressed="${!roster}"`)}
+      ${goBtn("class-group/" + g.id + "/students", "Alunos", "users", "", `aria-pressed="${roster}"`)}</div>` +
         (roster ? enrollments(g) : grade(g)),
     );
   },
@@ -303,7 +303,7 @@ actions.assign = (subject = "") => {
     return popup(
       "Grade completa",
       "<p>Todas as disciplinas do catálogo já fazem parte da grade.</p>" +
-        goBtn("disciplinas", "Abrir catálogo", "book"),
+        goBtn("subjects", "Abrir catálogo", "book"),
     );
   popup(
     current ? "Trocar professor" : "Adicionar disciplina",
@@ -429,21 +429,21 @@ actions.membership = (id, direction) => {
   save(direction === "in" ? "Matrícula confirmada." : "Matrícula encerrada.");
   render();
 };
-views.aula = {
+views.lesson = {
   role: "teacher",
   page: () => {
     const g = byId(ownGroups(), param);
-    if (!g) return go("minhas-turmas");
+    if (!g) return go("my-classes");
     const lessons = ownLessons(g);
     const active = lessons.find((l) => l.subject === subpage) || lessons[0];
     const lists = db.lists.filter((l) => l.group === g.id && l.subject === active.subject);
     return shell(
       "Minhas turmas",
       g.name,
-      backLink("minhas-turmas", "Minhas turmas") +
+      backLink("my-classes", "Minhas turmas") +
         heading("Pré-universitário · Noturno", g.name, "Selecione a disciplina para ver suas listas.", statusPill(g)) +
         (g.closed ? readOnly : "") +
-        `<div class="tabs">${lessons.map((l) => goBtn("aula/" + g.id + "/" + l.subject, subjectName(l.subject), "", "", `aria-pressed="${l === active}"`)).join("")}</div>` +
+        `<div class="tabs">${lessons.map((l) => goBtn("lesson/" + g.id + "/" + l.subject, subjectName(l.subject), "", "", `aria-pressed="${l === active}"`)).join("")}</div>` +
         panel(
           "Listas da disciplina",
           lists.length ? lists.map(listRow).join("") : empty("list", "Nenhuma lista nesta disciplina"),
@@ -452,7 +452,7 @@ views.aula = {
     );
   },
 };
-views.aluno = {
+views.student = {
   role: "student",
   page: () => {
     if (!user.approved)
@@ -468,14 +468,14 @@ views.aluno = {
       );
     if (!param) return groupsView();
     const g = byId(ownGroups(), param);
-    if (!g) return go("aluno");
+    if (!g) return go("student");
     const visible = db.lists.filter(
       (l) => l.group === g.id && l.published && g.lessons.some((s) => s.subject === l.subject),
     );
     return shell(
       "Minhas turmas",
       g.name,
-      backLink("aluno", "Minhas turmas") +
+      backLink("student", "Minhas turmas") +
         heading("Pré-universitário · Noturno", g.name, "Suas disciplinas e professores responsáveis.", statusPill(g)) +
         (g.closed ? readOnly : "") +
         grade(g) +

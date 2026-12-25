@@ -31,7 +31,7 @@ const byId = (items, id) => items.find((item) => item.id === id);
 const clone = (value) => structuredClone(value);
 const palette = ["mint", "blue", "purple", "gold", "rose", "teal"];
 const roles = { coord: "Coordenação", teacher: "Professor", student: "Aluno" };
-const homes = { coord: "convites", teacher: "minhas-turmas", student: "aluno" };
+const homes = { coord: "teacher-invitations", teacher: "my-classes", student: "student" };
 const examples = { coord: "c1", teacher: "p1", student: "s1" };
 const icons = {
   mark: "M5 19 19 5M6 5h13v13",
@@ -203,7 +203,7 @@ function startAs(id, path) {
 function signOut(expired = false) {
   const role = user?.role || "teacher";
   useAccount(null);
-  go("login/" + role + (expired ? "/expirada" : ""));
+  go("login/" + role + (expired ? "/expired" : ""));
 }
 function checkSession() {
   if (!user) return false;
@@ -222,22 +222,27 @@ const roleTitle = (role) =>
 function nav() {
   const items = {
     coord: [
-      ["mail", "Convites docentes", "convites"],
-      ["users", "Turmas", "turmas"],
-      ["book", "Disciplinas", "disciplinas"],
+      ["mail", "Convites docentes", "teacher-invitations"],
+      ["users", "Turmas", "class-groups"],
+      ["book", "Disciplinas", "subjects"],
     ],
     teacher: [
-      ["cap", "Minhas turmas", "minhas-turmas"],
-      ["library", "Banco de questões", "banco"],
-      ["list", "Listas de exercícios", "listas"],
+      ["cap", "Minhas turmas", "my-classes"],
+      ["library", "Banco de questões", "question-bank"],
+      ["list", "Listas de exercícios", "question-lists"],
     ],
-    student: user.approved ? [["cap", "Minhas turmas", "aluno"]] : [["person", "Minha inscrição", "aluno"]],
+    student: user.approved ? [["cap", "Minhas turmas", "student"]] : [["person", "Minha inscrição", "student"]],
   }[user.role];
-  const current = { turma: "turmas", aula: "minhas-turmas", questao: "banco", lista: "listas" }[route] || route;
+  const current = {
+    "class-group": "class-groups",
+    lesson: "my-classes",
+    question: "question-bank",
+    "question-list": "question-lists",
+  }[route] || route;
   return `<nav aria-label="Menu principal">
-    ${user.role === "coord" ? `<a href="trilha-prototipo.html#painel">${icon("list")}Candidaturas</a>` : ""}
+    ${user.role === "coord" ? `<a href="e1.html#dashboard">${icon("list")}Candidaturas</a>` : ""}
     ${items.map(([symbol, label, url]) => `<a href="#${url}" ${current === url ? 'aria-current="page"' : ""}>${icon(symbol)}${label}</a>`).join("")}
-  </nav><div class="side-end">${action("go:inicio", "Protótipos", "layers")}${action("logout", "Sair", "exit")}</div>`;
+  </nav><div class="side-end">${action("go:home", "Protótipos", "layers")}${action("logout", "Sair", "exit")}</div>`;
 }
 function shell(area, title, content) {
   return `<div class="layout"><aside class="sidebar">${brand}<p>${roleTitle(user.role)}</p>${nav()}</aside>
@@ -258,7 +263,7 @@ actions.profile = () =>
     ["E-mail", user.email],
     ["Telefone", phoneText(user.phone)],
   ])}<hr>
-  ${goBtn("inicio", "Trocar visão do protótipo", "layers")}${action("logout", "Sair", "exit")}`,
+  ${goBtn("home", "Trocar visão do protótipo", "layers")}${action("logout", "Sair", "exit")}`,
     "modal",
   );
 actions.logout = () => signOut();
@@ -276,17 +281,39 @@ actions.restore = () => {
   db = seed();
   save("Exemplos restaurados.");
   useAccount(null);
-  go("inicio");
+  go("home");
 };
+
+// Mantém os atalhos e links de convite salvos com os nomes anteriores das telas.
+const legacyScreens = new Map([
+  ["inicio", "home"],
+  ["convites", "teacher-invitations"],
+  ["convite", "invitation"],
+  ["turmas", "class-groups"],
+  ["turma", "class-group"],
+  ["disciplinas", "subjects"],
+  ["minhas-turmas", "my-classes"],
+  ["aula", "lesson"],
+  ["aluno", "student"],
+  ["banco", "question-bank"],
+  ["questao", "question"],
+  ["listas", "question-lists"],
+  ["lista", "question-list"],
+]);
 
 function render() {
   if (dialog.open) dialog.close();
   [route, param = "", subpage = ""] = (location.hash.slice(1) || document.body.dataset.start).split("/");
-  const view = Object.hasOwn(views, route) ? views[route] : views.inicio;
+  route = legacyScreens.get(route) ?? route;
+  if (route === "question-list" && param === "nova") param = "new";
+  if (route === "class-group" && subpage === "alunos") subpage = "students";
+  if (route === "login" && subpage === "criada") subpage = "created";
+  if (route === "login" && subpage === "expirada") subpage = "expired";
+  const view = Object.hasOwn(views, route) ? views[route] : views.home;
   afterRender = null;
   if (view.role && !allowed(view.role) && !(view.role === "student" && user?.role === "student" && checkSession())) {
     if (user && !checkSession()) return signOut(true);
-    if (user?.role === "student" && !user.approved) return go("aluno");
+    if (user?.role === "student" && !user.approved) return go("student");
     return go("login/" + view.role);
   }
   const markup = view.page();
@@ -310,7 +337,7 @@ window.addEventListener("storage", (event) => {
   if (event.key !== dataKey) return;
   db = load();
   user = byId(db.people, user?.id);
-  if (route === "convites" || route === "convite" || route === "inicio") {
+  if (route === "teacher-invitations" || route === "invitation" || route === "home") {
     invitationPage = 1;
     render();
   }
@@ -417,13 +444,13 @@ function sectionArt(index) {
   return `<svg class="section-art" aria-hidden="true" viewBox="0 0 100 105" fill="none" color="${ink}"
     stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">${drawings[index]}</svg>`;
 }
-views.inicio = {
+views.home = {
   page: () => {
     const paths = [
-      ["Candidaturas", "Inscrições e convites de alunos", "trilha-prototipo.html"],
-      ["Entrada do professor", "Convites, cadastro e acesso", "demo:c1:convites"],
-      ["Organização acadêmica", "Disciplinas, turmas e matrículas", "demo:c1:turmas"],
-      ["Criação e publicação de exercícios", "Banco de questões, rascunhos e listas", "demo:p1:listas"],
+      ["Candidaturas", "Inscrições e convites de alunos", "e1.html"],
+      ["Entrada do professor", "Convites, cadastro e acesso", "demo:c1:teacher-invitations"],
+      ["Organização acadêmica", "Disciplinas, turmas e matrículas", "demo:c1:class-groups"],
+      ["Criação e publicação de exercícios", "Banco de questões, rascunhos e listas", "demo:p1:question-lists"],
     ];
     return `<header class="portal-top">${brand}${action("reset", "Restaurar exemplos", "reset", "subtle-btn")}</header>
     <main class="hub">${heading("Pré-vestibular Trilha", "Protótipos", "Escolha uma etapa para navegar com dados de demonstração.")}
@@ -438,9 +465,9 @@ views.inicio = {
     <div class="shortcuts"><h2>Acesso rápido</h2><div class="actions">
       ${goBtn("login/teacher", "Login", "person")}
       ${action("sample", "Aceitar convite", "mail")}
-      ${action("demo:p1:minhas-turmas", "Visão do professor", "cap")}
-      ${action("demo:s1:aluno", "Visão do aluno", "book")}
-      ${action("demo:p1:banco", "Banco de questões", "library")}
+      ${action("demo:p1:my-classes", "Visão do professor", "cap")}
+      ${action("demo:s1:student", "Visão do aluno", "book")}
+      ${action("demo:p1:question-bank", "Banco de questões", "library")}
       ${action("accounts", "Outras contas", "users")}
     </div></div><p class="hint">Use apenas dados fictícios. As alterações de E2 a E4 ficam neste navegador.</p></main>`;
   },

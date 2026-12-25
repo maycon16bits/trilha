@@ -40,10 +40,10 @@ const seed = [
 let records;
 let session;
 try {
-  records=JSON.parse(localStorage.getItem('trilha-prototipo-v1')) || seed;
-  session=JSON.parse(sessionStorage.getItem('trilha-sessao-v1'));
+  records=JSON.parse(localStorage.getItem('trilha-prototype-v1') ?? localStorage.getItem('trilha-prototipo-v1')) || seed;
+  session=JSON.parse(sessionStorage.getItem('trilha-session-v1'));
 } catch { records=seed; }
-let role='coordenador', search='', filter='', page=1, feedback='';
+let role='coordinator', search='', filter='', page=1, feedback='';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const badge = status => '<span class="pill '+labels[status][1]+'">'+labels[status][0]+'</span>';
 const date = value => new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Recife'}).format(new Date(value));
@@ -53,27 +53,27 @@ const button = (label,target,style='') => '<button type="button" class="'+style+
 const field = (label,name,type='text',value='',extra='') => '<label>'+label+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" required '+extra+'></label>';
 const select = (label,name,options,value='',optional=false) => '<label>'+label+'<select name="'+name+'" '+(optional?'':'required')+'><option value="">Selecione</option>'+options.map(option=>'<option '+(option===value?'selected':'')+'>'+option+'</option>').join('')+'</select></label>';
 const link = path => location.href.split('#')[0]+'#'+path;
-function save(){try{localStorage.setItem('trilha-prototipo-v1',JSON.stringify(records));}catch{}}
-function setSession(value){session=value;try{sessionStorage.setItem('trilha-sessao-v1',JSON.stringify(value));}catch{}}
+function save(){try{localStorage.setItem('trilha-prototype-v1',JSON.stringify(records));}catch{}}
+function setSession(value){session=value;try{sessionStorage.setItem('trilha-session-v1',JSON.stringify(value));}catch{}}
 let drawerId=null;
 function go(path){
-  if(path.startsWith('detalhe/')&&session?.role==='coordenador'){
+  if(path.startsWith('details/')&&session?.role==='coordinator'){
     drawerId=path.split('/')[1];
-    path='painel';
+    path='dashboard';
   }else drawerId=null;
   if(location.hash==='#'+path)render();else location.hash=path;
 }
 function login(){
-  return '<div class="login"><section class="cover">'+brand+'<div><h1>Seu caminho começa aqui.</h1><p>Portal de inscrições do pré-vestibular Trilha.</p></div><small>Pré-vestibular Trilha</small></section><main class="login-body"><div class="overline">Portal de inscrições</div><h2>Entrar no Trilha</h2><div class="tabs"><button data-role="coordenador" aria-pressed="'+(role==='coordenador')+'">Coordenação</button><button data-role="aluno" aria-pressed="'+(role==='aluno')+'">Aluno</button></div><form data-form="login">'+field('E-mail','email','email',role==='coordenador'?'coordenacao@exemplo.com':'mariana@exemplo.com')+field('Senha','password','password','','autocomplete="current-password"')+'<button class="primary">Entrar</button><p class="subtle">Protótipo. Use qualquer senha e os e-mails de exemplo.</p><div id="error" role="alert"></div></form>'+button('Abrir convite de exemplo','convite/luiza')+'</main></div>';
+  return '<div class="login"><section class="cover">'+brand+'<div><h1>Seu caminho começa aqui.</h1><p>Portal de inscrições do pré-vestibular Trilha.</p></div><small>Pré-vestibular Trilha</small></section><main class="login-body"><div class="overline">Portal de inscrições</div><h2>Entrar no Trilha</h2><div class="tabs"><button data-role="coordinator" aria-pressed="'+(role==='coordinator')+'">Coordenação</button><button data-role="student" aria-pressed="'+(role==='student')+'">Aluno</button></div><form data-form="login">'+field('E-mail','email','email',role==='coordinator'?'coordenacao@exemplo.com':'mariana@exemplo.com')+field('Senha','password','password','','autocomplete="current-password"')+'<button class="primary">Entrar</button><p class="subtle">Protótipo. Use qualquer senha e os e-mails de exemplo.</p><div id="error" role="alert"></div></form>'+button('Abrir convite de exemplo','invitation/luiza')+'</main></div>';
 }
-function shell(title,content,area='coordenador'){
-  const coord=area==='coordenador';
-  return '<div class="layout"><aside class="sidebar">'+brand+'<p>'+(coord?'Área da coordenação':'Área do aluno')+'</p>'+button(coord?'Candidaturas':'Minha inscrição',coord?'painel':'aluno')+'<button class="bottom" data-logout>Sair</button></aside><div><header class="top"><span>Processo seletivo</span><span class="subtle">'+(coord?'Coordenação':'Área do aluno')+'</span></header><main class="main">'+(feedback?notice(feedback):'')+content+'</main></div></div>';
+function shell(title,content,area='coordinator'){
+  const coord=area==='coordinator';
+  return '<div class="layout"><aside class="sidebar">'+brand+'<p>'+(coord?'Área da coordenação':'Área do aluno')+'</p>'+button(coord?'Candidaturas':'Minha inscrição',coord?'dashboard':'student')+'<button class="bottom" data-logout>Sair</button></aside><div><header class="top"><span>Processo seletivo</span><span class="subtle">'+(coord?'Coordenação':'Área do aluno')+'</span></header><main class="main">'+(feedback?notice(feedback):'')+content+'</main></div></div>';
 }
 const heading = (section,title,desc='',action='') => '<div class="hero"><div><div class="overline">'+section+'</div><h1>'+title+'</h1>'+(desc?'<p>'+desc+'</p>':'')+'</div>'+action+'</div>';
 function dashboard(){
   const groups=[['Total',''],['Em análise','PENDING'],['Correção solicitada','CORRECTION_REQUESTED'],['Aprovadas','APPROVED']];
-  return shell('Candidaturas',heading('Coordenação','Candidaturas','Acompanhe convites e inscrições do processo seletivo.',button('+ Novo convite','novo-convite','primary'))+
+  return shell('Candidaturas',heading('Coordenação','Candidaturas','Acompanhe convites e inscrições do processo seletivo.',button('+ Novo convite','new-invitation','primary'))+
   '<div class="cards">'+groups.map(([label,status])=>'<button class="card" data-filter="'+status+'">'+label+'<strong>'+records.filter(r=>!status||r.status===status).length+'</strong></button>').join('')+
   '</div><section class="panel"><h2>Inscrições e convites</h2><div class="filters"><input id="search" type="search" aria-label="Buscar por nome ou e-mail" placeholder="Buscar por nome ou e-mail" value="'+esc(search)+'"><select id="status" aria-label="Filtrar por status"><option value="">Todos os status</option>'+Object.entries(labels).map(([key,[label]])=>'<option value="'+key+'" '+(key===filter?'selected':'')+'>'+label+'</option>').join('')+'</select></div><div id="results"></div></section>');
 }
@@ -95,7 +95,7 @@ function results(){
 }
 const back = target => '<div class="crumb">'+button('← Voltar',target)+'</div>';
 function inviteCreate(){
-  return shell('Novo convite',back('painel')+heading('Coordenação','Novo convite','Gere um link de cadastro associado ao e-mail do aluno.')+
+  return shell('Novo convite',back('dashboard')+heading('Coordenação','Novo convite','Gere um link de cadastro associado ao e-mail do aluno.')+
   '<form class="panel stack" data-form="invite">'+field('E-mail do aluno','email','email')+'<div><button class="primary">Gerar link de convite</button></div><div id="error" role="alert"></div></form>');
 }
 function share(path,label){
@@ -112,15 +112,15 @@ function details(r){
   const content=heading('Candidatura',esc(r.name||'Convite de aluno'),esc(r.email));
   if(!r.name){
     return content+'<section class="panel"><h2>Convite de inscrição</h2><div class="spaced">'+badge(r.status)+'</div>'+
-      (r.status==='AWAITING_SUBMISSION'?share('convite/'+r.id,'Link de convite'):'')+'</section>';
+      (r.status==='AWAITING_SUBMISSION'?share('invitation/'+r.id,'Link de convite'):'')+'</section>';
   }
   const pending=r.status==='PENDING';
   return content+'<div class="stack"><section class="panel"><h2>Status da candidatura</h2><div class="spaced">'+badge(r.status)+'</div><p>Atualizada em '+date(r.date)+'</p>'+
-    (r.reason?notice(r.reason):'')+correctionSummary(r)+(r.status==='CORRECTION_REQUESTED'?share('corrigir/'+r.id,'Link de correção'):'')+'</section>'+
+    (r.reason?notice(r.reason):'')+correctionSummary(r)+(r.status==='CORRECTION_REQUESTED'?share('correction/'+r.id,'Link de correção'):'')+'</section>'+
     '<section class="panel"><h2>Dados enviados</h2><dl>'+
     Object.entries(dataLabels).map(([key,label])=>'<div><dt>'+label+'</dt><dd>'+esc(key==='guardian'?(r[key]?'Sim':'Não'):r[key]||'—')+'</dd></div>').join('')+
     '</dl></section>'+
-    (pending?'<section class="panel stack"><h2>Decisão</h2>'+button('Aprovar candidatura','decisao/'+r.id+'/aprovar','primary')+button('Solicitar correção','decisao/'+r.id+'/corrigir')+button('Rejeitar candidatura','decisao/'+r.id+'/rejeitar','danger')+'</section>':'')+'</div>';
+    (pending?'<section class="panel stack"><h2>Decisão</h2>'+button('Aprovar candidatura','decision/'+r.id+'/approve','primary')+button('Solicitar correção','decision/'+r.id+'/correction')+button('Rejeitar candidatura','decision/'+r.id+'/reject','danger')+'</section>':'')+'</div>';
 }
 function showDrawer(r){
   app.insertAdjacentHTML('beforeend','<dialog class="drawer" aria-labelledby="drawer-title"><header class="drawer-header"><form method="dialog"><button autofocus aria-label="Fechar detalhes">›</button></form><strong id="drawer-title">Detalhes da candidatura</strong></header><div class="drawer-body">'+details(r)+'</div></dialog>');
@@ -137,25 +137,25 @@ function showDrawer(r){
   drawer.showModal();
 }
 const decisions={
-  aprovar:['Aprovar candidatura','A aprovação libera o acesso do aluno à plataforma.','Confirmar aprovação','APPROVED'],
-  corrigir:['Solicitar correção','O aluno poderá revisar e reenviar os dados da inscrição.','Enviar solicitação','CORRECTION_REQUESTED'],
-  rejeitar:['Rejeitar candidatura','A candidatura será encerrada e o aluno verá o motivo da decisão.','Confirmar rejeição','REJECTED']
+  approve:['Aprovar candidatura','A aprovação libera o acesso do aluno à plataforma.','Confirmar aprovação','APPROVED'],
+  correction:['Solicitar correção','O aluno poderá revisar e reenviar os dados da inscrição.','Enviar solicitação','CORRECTION_REQUESTED'],
+  reject:['Rejeitar candidatura','A candidatura será encerrada e o aluno verá o motivo da decisão.','Confirmar rejeição','REJECTED']
 };
 function decide(r,action){
   const [title,desc,submit]=decisions[action];
-  return shell(title,back('detalhe/'+r.id)+heading('Coordenação',title,esc(r.name))+
+  return shell(title,back('details/'+r.id)+heading('Coordenação',title,esc(r.name))+
     '<form class="panel stack" data-form="decision" data-id="'+esc(r.id)+'" data-action="'+action+'"><p>'+desc+'</p>'+
-    (action==='corrigir'?'<fieldset class="correction-fields"><legend>Campos a corrigir</legend><div class="fields">'+
+    (action==='correction'?'<fieldset class="correction-fields"><legend>Campos a corrigir</legend><div class="fields">'+
       correctableFields.map(key=>'<label class="check"><input type="checkbox" name="correctionFields" value="'+key+'"> '+dataLabels[key]+'</label>').join('')+'</div></fieldset>':'')+
-    (action==='aprovar'?'':'<label>'+(action==='corrigir'?'Motivo da solicitação':'Motivo da rejeição')+'<textarea name="reason" required maxlength="500"></textarea></label>')+
+    (action==='approve'?'':'<label>'+(action==='correction'?'Motivo da solicitação':'Motivo da rejeição')+'<textarea name="reason" required maxlength="500"></textarea></label>')+
     '<p id="decision-error" role="alert"></p>'+
-    '<div class="actions">'+button('Cancelar','detalhe/'+r.id)+'<button class="'+(action==='rejeitar'?'danger':'primary')+'">'+submit+'</button></div></form>');
+    '<div class="actions">'+button('Cancelar','details/'+r.id)+'<button class="'+(action==='reject'?'danger':'primary')+'">'+submit+'</button></div></form>');
 }
 function student(r){
   const descriptions={PENDING:'Recebemos seus dados. A coordenação está analisando sua inscrição.',CORRECTION_REQUESTED:'A coordenação pediu uma atualização nos seus dados.',APPROVED:'Sua inscrição foi aprovada. Você já tem acesso à área do aluno.',REJECTED:'A coordenação encerrou a análise da sua inscrição.'};
   return shell('Minha inscrição',heading('Área do aluno',r.status==='APPROVED'?'Bem-vindo, '+esc(r.name.split(' ')[0])+'!':'Minha inscrição')+
   '<section class="panel"><h2>'+(r.status==='APPROVED'?'Página inicial do aluno':'Status da inscrição')+'</h2><div class="spaced">'+badge(r.status)+'</div><p>'+descriptions[r.status]+'</p>'+
-  (r.reason?notice(r.reason):'')+correctionSummary(r)+(r.status==='CORRECTION_REQUESTED'?button('Corrigir meus dados','corrigir/'+r.id,'primary'):'')+'</section>','aluno');
+  (r.reason?notice(r.reason):'')+correctionSummary(r)+(r.status==='CORRECTION_REQUESTED'?button('Corrigir meus dados','correction/'+r.id,'primary'):'')+'</section>','student');
 }
 function studentForm(r,correcting){
   return '<header class="top">'+brand+button('Ir para o login','login')+'</header><main class="main">'+
@@ -175,26 +175,26 @@ function studentForm(r,correcting){
 function render(){
   const [screen,id,action]=location.hash.slice(1).split('/');
   const r=records.find(item=>item.id===id);
-  const coordinator=session?.role==='coordenador';
+  const coordinator=session?.role==='coordinator';
   const currentStudent=records.find(item=>item.id===session?.id);
-  const coordScreens=['painel','novo-convite','detalhe','decisao'];
-  if(coordScreens.includes(screen)&&!coordinator){role='coordenador';app.innerHTML=login();return;}
-  if(screen==='painel')app.innerHTML=dashboard();
-  else if(screen==='novo-convite')app.innerHTML=inviteCreate();
-  else if(screen==='detalhe'&&r){go('detalhe/'+r.id);return;}
-  else if(screen==='decisao'&&r?.status==='PENDING'&&decisions[action])app.innerHTML=decide(r,action);
-  else if(screen==='aluno'&&currentStudent)app.innerHTML=student(currentStudent);
-  else if(screen==='convite'&&r?.status==='AWAITING_SUBMISSION')app.innerHTML=studentForm(r,false);
-  else if(screen==='corrigir'&&r?.status==='CORRECTION_REQUESTED'){
+  const coordScreens=['dashboard','new-invitation','details','decision'];
+  if(coordScreens.includes(screen)&&!coordinator){role='coordinator';app.innerHTML=login();return;}
+  if(screen==='dashboard')app.innerHTML=dashboard();
+  else if(screen==='new-invitation')app.innerHTML=inviteCreate();
+  else if(screen==='details'&&r){go('details/'+r.id);return;}
+  else if(screen==='decision'&&r?.status==='PENDING'&&decisions[action])app.innerHTML=decide(r,action);
+  else if(screen==='student'&&currentStudent)app.innerHTML=student(currentStudent);
+  else if(screen==='invitation'&&r?.status==='AWAITING_SUBMISSION')app.innerHTML=studentForm(r,false);
+  else if(screen==='correction'&&r?.status==='CORRECTION_REQUESTED'){
     app.innerHTML=studentForm(r,true);
     for(const input of app.querySelectorAll('form[data-form="correction"] input, form[data-form="correction"] select')){
       input.disabled=!requestedFields(r).includes(input.name);
     }
   }
-  else if(['convite','corrigir'].includes(screen))app.innerHTML='<main class="main">'+heading('Inscrição','Link indisponível','Este link pode já ter sido usado, expirado ou revogado.',button('Ir para o login','login','primary'))+'</main>';
-  else {if(screen==='aluno')role='aluno';app.innerHTML=login();}
+  else if(['invitation','correction'].includes(screen))app.innerHTML='<main class="main">'+heading('Inscrição','Link indisponível','Este link pode já ter sido usado, expirado ou revogado.',button('Ir para o login','login','primary'))+'</main>';
+  else {if(screen==='student')role='student';app.innerHTML=login();}
   results();
-  if(screen==='painel'&&drawerId){
+  if(screen==='dashboard'&&drawerId){
     const selected=records.find(item=>item.id===drawerId);
     if(selected)showDrawer(selected);
   }
@@ -209,7 +209,7 @@ app.addEventListener('click',async event=>{
   if(!b)return;
   if(b.dataset.details){
     const selected=records.find(item=>item.id===b.dataset.details);
-    if(selected&&session?.role==='coordenador'){drawerId=selected.id;showDrawer(selected);}
+    if(selected&&session?.role==='coordinator'){drawerId=selected.id;showDrawer(selected);}
   }
   if(b.dataset.go){feedback='';go(b.dataset.go);}
   if(b.dataset.role){role=b.dataset.role;render();}
@@ -239,14 +239,14 @@ app.addEventListener('submit',event=>{
   const email=values.email?.trim().toLowerCase();
   feedback='';
   if(kind==='login'){
-    if(role==='coordenador'&&email==='coordenacao@exemplo.com'){
-      setSession({role});go('painel');return;
+    if(role==='coordinator'&&email==='coordenacao@exemplo.com'){
+      setSession({role});go('dashboard');return;
     }
     const account=records.find(item=>item.name&&item.email===email);
-    if(role==='aluno'&&account){setSession({role,id:account.id});go('aluno');return;}
+    if(role==='student'&&account){setSession({role,id:account.id});go('student');return;}
     form.querySelector('#error').textContent='Use o e-mail de uma conta de demonstração.';
   }
-  if(kind==='invite'&&session?.role==='coordenador'){
+  if(kind==='invite'&&session?.role==='coordinator'){
     if(records.some(item=>item.email===email&&!['INVITATION_EXPIRED','INVITATION_REVOKED'].includes(item.status))){
       form.querySelector('#error').textContent='Já existe um convite ou uma candidatura para este e-mail.';return;
     }
@@ -254,38 +254,38 @@ app.addEventListener('submit',event=>{
     const invitation={id:newId,email,status:'AWAITING_SUBMISSION'};
     records.unshift(invitation);update(invitation,{});
     feedback='Convite criado. Copie o link para compartilhar com o aluno.';
-    go('detalhe/'+newId);
+    go('details/'+newId);
   }
-  if(kind==='decision'&&session?.role==='coordenador'&&r?.status==='PENDING'&&decisions[action]){
+  if(kind==='decision'&&session?.role==='coordinator'&&r?.status==='PENDING'&&decisions[action]){
     const reason=values.reason?.trim()||'';
     const selected=formData.getAll('correctionFields');
     const correctionFields=correctableFields.filter(key=>selected.includes(key));
-    if(action==='corrigir'&&(!correctionFields.length||!reason)){
+    if(action==='correction'&&(!correctionFields.length||!reason)){
       form.querySelector('#decision-error').textContent='Selecione pelo menos um campo e informe o motivo da solicitação.';
       return;
     }
     update(r,{status:decisions[action][3],reason,correctionFields});
-    feedback='Decisão registrada.';go('detalhe/'+id);
+    feedback='Decisão registrada.';go('details/'+id);
   }
   if((kind==='registration'&&r?.status==='AWAITING_SUBMISSION')||(kind==='correction'&&r?.status==='CORRECTION_REQUESTED')){
     const {password,guardian,...data}=values;
-    const coordinator=session?.role==='coordenador';
+    const coordinator=session?.role==='coordinator';
     const changes=kind==='correction'
       ? Object.fromEntries(Object.entries(data).filter(([key])=>requestedFields(r).includes(key)))
       : {...data,email:r.email};
     if(kind==='registration'||requestedFields(r).includes('guardian'))changes.guardian=guardian==='on';
     update(r,{...changes,status:'PENDING',reason:'',correctionFields:[]});
     if(coordinator&&kind==='correction'){
-      feedback='Dados corrigidos. A candidatura voltou para análise.';go('detalhe/'+id);
+      feedback='Dados corrigidos. A candidatura voltou para análise.';go('details/'+id);
     }else{
-      setSession({role:'aluno',id});role='aluno';
+      setSession({role:'student',id});role='student';
       feedback=kind==='registration'?'Conta criada e inscrição enviada.':'Dados corrigidos e reenviados para análise.';
-      go('aluno');
+      go('student');
     }
   }
 });
 window.addEventListener('hashchange',()=>{window.scrollTo(0,0);render();});
-if(!location.hash&&session)go(session.role==='coordenador'?'painel':'aluno');
+if(!location.hash&&session)go(session.role==='coordinator'?'dashboard':'student');
 render();
 </script>
 </body>
