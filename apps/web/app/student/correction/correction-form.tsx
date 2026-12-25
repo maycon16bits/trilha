@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { startTransition, useActionState, type FormEvent } from "react";
-import { correctionFields, type CorrectionField } from "../../candidaturas/decision";
+import { correctionFields, type CorrectionField } from "../../student-applications/decision";
 import { submitCorrection } from "./actions";
 import { educationLevels, schoolSituations, schoolTypes, type CorrectionFormData, type CorrectionValue } from "./correction";
 
@@ -72,7 +72,7 @@ export function CorrectionForm({ correction }: { correction: CorrectionFormData 
       </fieldset>
       {state.error && <p className="notice error" role="alert">{state.error}</p>}
       <footer className="registration-footer">
-        <Link href="/aluno" prefetch={false}>Voltar à candidatura</Link>
+        <Link href="/student" prefetch={false}>Voltar à candidatura</Link>
         {!state.unavailable && (
           <button className="primary" type="submit" disabled={pending}>
             {pending ? "Enviando…" : "Enviar para nova análise"}

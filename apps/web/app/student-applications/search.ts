@@ -24,7 +24,7 @@ type CandidateList = {
 
 export async function searchApplications(input: ApplicationFilters) {
   const token = (await cookies()).get(sessionCookie)?.value;
-  if (!token) redirect("/?sessao=invalida");
+  if (!token) redirect("/?session=invalid");
 
   const search = typeof input.search === "string" ? input.search.trim().slice(0, 254) : "";
   const status = typeof input.status === "string" && Object.hasOwn(statuses, input.status) ? input.status : "";
@@ -38,7 +38,7 @@ export async function searchApplications(input: ApplicationFilters) {
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
       body: search ? JSON.stringify({ search }) : undefined,
     });
-    if (response?.status === 401 || response?.status === 403) redirect("/?sessao=invalida");
+    if (response?.status === 401 || response?.status === 403) redirect("/?session=invalid");
     return response?.ok ? response.json().catch(() => null) : null;
   }
 

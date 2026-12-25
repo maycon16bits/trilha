@@ -16,7 +16,7 @@ async function InvitationList() {
   let pages = 1;
   for (let page = 1; page <= pages; page++) {
     const response = await coordinatorRequest(`/teacher-invitations?page=${page}&limit=100`);
-    if (response?.status === 403) redirect("/?sessao=invalida");
+    if (response?.status === 403) redirect("/?session=invalid");
     if (response?.status === 429) {
       return <TeacherInvitations error="Muitas consultas. Aguarde um minuto antes de tentar novamente." />;
     }
@@ -41,7 +41,7 @@ async function InvitationList() {
 
 export default function TeacherInvitationsPage() {
   return (
-    <CoordinatorShell active="/convites-docentes">
+    <CoordinatorShell active="/teacher-invitations">
       <Suspense fallback={<p className="notice" role="status">Carregando convites docentes…</p>}>
         <InvitationList />
       </Suspense>

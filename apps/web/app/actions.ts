@@ -7,9 +7,9 @@ import { apiRequest, readSessionClaims, sessionCookie } from "./api";
 type LoginState = { error?: string };
 
 const home = {
-  COORDINATOR: "/candidaturas",
-  TEACHER: "/professor",
-  STUDENT: "/aluno",
+  COORDINATOR: "/student-applications",
+  TEACHER: "/teacher",
+  STUDENT: "/student",
 } as const;
 
 export async function login(_: LoginState, form: FormData): Promise<LoginState> {
@@ -80,7 +80,7 @@ export async function logout() {
   const response = token ? await revoke(token) : null;
   store.delete(sessionCookie);
   if (token && !response?.ok && response?.status !== 401) {
-    redirect(teacher ? "/?area=professor&sessao=desconectada" : "/?sessao=desconectada");
+    redirect(teacher ? "/?area=teacher&session=disconnected" : "/?session=disconnected");
   }
-  redirect(teacher ? "/?area=professor" : "/");
+  redirect(teacher ? "/?area=teacher" : "/");
 }

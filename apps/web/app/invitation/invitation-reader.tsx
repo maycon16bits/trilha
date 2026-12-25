@@ -81,7 +81,7 @@ export function UnavailableInvitation({ kind, message }: { kind: InvitationKind;
     <section className="panel student-panel">
       <h2>Convite indisponível</h2>
       <p className="notice error" role="alert">{message}</p>
-      <Link className="registration-login-link" href={kind === "teacher" ? "/?area=professor" : "/?area=aluno"}>
+      <Link className="registration-login-link" href={kind === "teacher" ? "/?area=teacher" : "/?area=student"}>
         {kind === "teacher" ? "Ir para o login docente" : "Ir para o login"}
       </Link>
     </section>

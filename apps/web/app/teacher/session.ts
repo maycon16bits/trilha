@@ -8,8 +8,8 @@ export type TeacherSession = { remainingMs: number } & (
   | { profile?: never; error: string }
 );
 
-const expiredLogin = "/?area=professor&sessao=expirada";
-const invalidLogin = "/?area=professor&sessao=invalida";
+const expiredLogin = "/?area=teacher&session=expired";
+const invalidLogin = "/?area=teacher&session=invalid";
 
 export async function getTeacherSession(): Promise<TeacherSession> {
   const token = (await cookies()).get(sessionCookie)?.value;

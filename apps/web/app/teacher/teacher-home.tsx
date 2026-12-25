@@ -41,7 +41,7 @@ function TeacherNavigation({ onNavigate }: { onNavigate?: () => void }) {
     <>
       <p>Área do professor</p>
       <nav aria-label="Menu principal">
-        <Link href="/professor" prefetch={false} aria-current="page" onClick={onNavigate}>
+        <Link href="/teacher" prefetch={false} aria-current="page" onClick={onNavigate}>
           <Icon name="cap" />Minhas turmas
         </Link>
       </nav>

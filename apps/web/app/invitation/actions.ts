@@ -76,7 +76,7 @@ export async function registerTeacher(_: RegistrationState, form: FormData): Pro
     return registrationError("teacher", response?.status, data?.error?.code);
   }
 
-  redirect("/?area=professor&cadastro=concluido", RedirectType.replace);
+  redirect("/?area=teacher&registration=completed", RedirectType.replace);
 }
 
 export async function registerStudent(_: RegistrationState, form: FormData): Promise<RegistrationState> {
@@ -123,7 +123,7 @@ export async function registerStudent(_: RegistrationState, form: FormData): Pro
     return registrationError("student", response?.status, data?.error?.code);
   }
 
-  redirect("/?cadastro=concluido", RedirectType.replace);
+  redirect("/?registration=completed", RedirectType.replace);
 }
 
 function registrationError(kind: InvitationKind, status: number | undefined, code: unknown): RegistrationState {

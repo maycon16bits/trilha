@@ -4,13 +4,13 @@ import { apiRequest, sessionCookie } from "../api";
 
 export async function coordinatorRequest(path: string, options: RequestInit = {}) {
   const token = (await cookies()).get(sessionCookie)?.value;
-  if (!token) redirect("/?sessao=invalida");
+  if (!token) redirect("/?session=invalid");
 
   const response = await apiRequest(path, {
     ...options,
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
   });
-  if (response?.status === 401) redirect("/?sessao=invalida");
+  if (response?.status === 401) redirect("/?session=invalid");
   return response;
 }
 

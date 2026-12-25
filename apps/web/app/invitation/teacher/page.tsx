@@ -10,7 +10,7 @@ export default function TeacherInvitationPage() {
     <div className="student-layout">
       <header className="student-header">
         <Brand />
-        <Link href="/?area=professor">Já tenho conta</Link>
+        <Link href="/?area=teacher">Já tenho conta</Link>
       </header>
       <main className="registration-main">
         <p className="overline">Convite para professor</p>

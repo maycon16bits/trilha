@@ -1,8 +1,8 @@
 export type InvitationKind = "student" | "teacher";
 
 export const invitationTargets = {
-  student: { recipient: "aluno", path: "/convite" },
-  teacher: { recipient: "professor", path: "/convite/professor" },
+  student: { recipient: "aluno", path: "/invitation" },
+  teacher: { recipient: "professor", path: "/invitation/teacher" },
 } as const;
 
 export const teacherStatuses = {

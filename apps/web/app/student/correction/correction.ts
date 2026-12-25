@@ -1,4 +1,4 @@
-import { correctionFields, type CorrectionField } from "../../candidaturas/decision";
+import { correctionFields, type CorrectionField } from "../../student-applications/decision";
 
 export const educationLevels = {
   HIGH_SCHOOL_1: "1º ano do Ensino Médio",

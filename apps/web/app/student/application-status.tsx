@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { statuses } from "../candidaturas/filters";
-import { correctionFields, type CorrectionField } from "../candidaturas/decision";
+import { statuses } from "../student-applications/filters";
+import { correctionFields, type CorrectionField } from "../student-applications/decision";
 
 const descriptions = {
   PENDING: {
@@ -87,7 +87,7 @@ export function ApplicationStatus({ application }: { application: MyApplication 
             <div><dt>Prazo de correção</dt><dd>{dateFormat.format(new Date(correction.expiresAt))}</dd></div>
           </dl>
           {status === "CORRECTION_REQUESTED" && (
-            <Link className="student-correction-link primary" href="/aluno/correcao" prefetch={false}>
+            <Link className="student-correction-link primary" href="/student/correction" prefetch={false}>
               Corrigir meus dados
             </Link>
           )}

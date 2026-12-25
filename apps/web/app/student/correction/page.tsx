@@ -13,14 +13,14 @@ const dateFormat = new Intl.DateTimeFormat("pt-BR", {
 
 export default async function CorrectionPage() {
   const response = await studentRequest("/student-applications/correction/form");
-  if (response?.status === 410) redirect("/aluno");
+  if (response?.status === 410) redirect("/student");
 
   const correction = response?.ok ? readCorrectionForm(await response.json().catch(() => null)) : null;
-  if (correction && Date.parse(correction.expiresAt) <= Date.now()) redirect("/aluno");
+  if (correction && Date.parse(correction.expiresAt) <= Date.now()) redirect("/student");
 
   return (
     <main className="student-main">
-      <Link className="student-back-link" href="/aluno" prefetch={false}>← Minha candidatura</Link>
+      <Link className="student-back-link" href="/student" prefetch={false}>← Minha candidatura</Link>
       <h1>Corrigir meus dados</h1>
       <p className="intro">Revise os dados solicitados pela coordenação e envie para uma nova análise.</p>
       {correction ? (

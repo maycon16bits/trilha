@@ -4,7 +4,7 @@ import { apiRequest, sessionCookie } from "../api";
 
 export async function studentRequest(path: string, options: RequestInit = {}) {
   const token = (await cookies()).get(sessionCookie)?.value;
-  if (!token) redirect("/?sessao=invalida&area=aluno");
+  if (!token) redirect("/?area=student&session=invalid");
 
   const response = await apiRequest(path, {
     ...options,
@@ -15,7 +15,7 @@ export async function studentRequest(path: string, options: RequestInit = {}) {
   });
 
   if (response?.status === 401 || response?.status === 403) {
-    redirect("/?sessao=invalida&area=aluno");
+    redirect("/?area=student&session=invalid");
   }
   return response;
 }

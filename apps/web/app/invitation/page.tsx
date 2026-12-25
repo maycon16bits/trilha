@@ -12,7 +12,7 @@ export default function InvitationPage() {
     <div className="student-layout">
       <header className="student-header">
         <Brand />
-        <Link href="/?area=aluno">Já tenho conta</Link>
+        <Link href="/?area=student">Já tenho conta</Link>
       </header>
       <main className="registration-main">
         <p className="overline">Inscrição · Pré-vestibular Trilha</p>

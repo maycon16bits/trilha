@@ -42,6 +42,6 @@ export async function submitCorrection(_: CorrectionState, form: FormData): Prom
     return { error: "Não foi possível confirmar o envio. Consulte o status da candidatura antes de tentar novamente." };
   }
 
-  revalidatePath("/aluno", "layout");
-  redirect("/aluno", RedirectType.replace);
+  revalidatePath("/student", "layout");
+  redirect("/student", RedirectType.replace);
 }
