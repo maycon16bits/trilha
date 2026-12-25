@@ -40,7 +40,7 @@ function InvitationForm({ kind, onClose, onCreated }: Omit<Props, "disabled"> & 
         <section className="panel invitation-form">
           <h3>{result.invitation.email}</h3>
           <p>{result.invitation.phone}</p>
-          <InvitationLink kind={kind} invitation={result.invitation} onClose={close} />
+          <InvitationLink kind={kind} invitation={result.invitation} showOpenLink onClose={close} />
         </section>
       ) : (
         <form action={submit} className="panel invitation-form">

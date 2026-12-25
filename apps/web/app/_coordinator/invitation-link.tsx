@@ -4,10 +4,11 @@ import { invitationTargets, type InvitationKind } from "./invitations";
 type InvitationLinkProps = {
   kind: InvitationKind;
   invitation: { token: string; expiresAt: string };
+  showOpenLink?: boolean;
   onClose?: () => void;
 };
 
-export function InvitationLink({ kind, invitation, onClose }: InvitationLinkProps) {
+export function InvitationLink({ kind, invitation, showOpenLink = false, onClose }: InvitationLinkProps) {
   const input = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState("");
   const link = window.location.origin + invitationTargets[kind].path + "#token=" + encodeURIComponent(invitation.token);
@@ -45,9 +46,11 @@ export function InvitationLink({ kind, invitation, onClose }: InvitationLinkProp
             Concluir
           </button>
         )}
-        <a href={link} target="_blank" rel="noopener noreferrer">
-          Abrir link
-        </a>
+        {showOpenLink && (
+          <a href={link} target="_blank" rel="noopener noreferrer">
+            Abrir link
+          </a>
+        )}
         <button type="button" className="primary" onClick={copy}>
           Copiar link
         </button>
