@@ -6,54 +6,6 @@
   margin-bottom: 0;
 }
 
-.invitation-metrics {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  margin-bottom: 24px;
-}
-
-.invitation-metrics button {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 18px;
-  text-align: left;
-  border-radius: 16px;
-  font-size: 14px;
-  font-weight: 550;
-  color: var(--muted);
-}
-
-.invitation-metrics button[aria-pressed="true"] {
-  background: #edf5df;
-  border-color: #aabe94;
-}
-
-.invitation-metrics strong {
-  display: block;
-  color: var(--ink);
-  font-size: 32px;
-  letter-spacing: -.05em;
-  line-height: 1;
-  margin-top: 10px;
-}
-
-.invitation-metrics button > span:last-child {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
-}
-
-.total-icon {
-  background: #dceac9;
-  color: var(--green);
-}
-
 .teacher-filters {
   display: flex;
   flex-wrap: wrap;
@@ -137,20 +89,6 @@
   margin: 0 7px 2px 0;
 }
 
-@media (min-width: 851px) and (max-width: 1110px), (max-width: 790px) {
-  .invitation-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-  .invitation-metrics button {
-    padding: 14px;
-    font-size: 13px;
-  }
-  .invitation-metrics strong {
-    font-size: 27px;
-  }
-}
-
 @media (min-width: 851px) and (max-width: 990px), (max-width: 720px) {
   .teacher-invitations table, .teacher-invitations tbody {
     display: block;
@@ -203,13 +141,6 @@
 @media (max-width: 540px) {
   .teacher-heading > button, .teacher-filters select {
     flex: 1 1 100%;
-  }
-  .invitation-metrics button > span:last-child {
-    width: 26px;
-    height: 26px;
-  }
-  .invitation-metrics svg {
-    width: 16px;
   }
   .teacher-invitations .view-details {
     font-size: 13px;

@@ -11,13 +11,6 @@ const pageSize = 8;
 type Filter = InvitationStatus | "";
 type Props = { items: InvitationSummary[]; error?: never } | { items?: never; error: string };
 
-const cards = [
-  { status: "", label: "Todos os convites", icon: "M3 5h18v14H3z M3 6l9 7 9-7" },
-  { status: "OPEN", label: "Em aberto", icon: "M21 3 15 21l-4-8-8-4 18-6ZM11 13 21 3" },
-  { status: "USED", label: "Aceitos", icon: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0m-13 0 3 3 5-6" },
-  { status: "EXPIRED", label: "Expirados", icon: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2" },
-] as const;
-
 export function TeacherInvitations({ items, error }: Props) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
@@ -76,23 +69,6 @@ export function TeacherInvitations({ items, error }: Props) {
           <p className="intro">Gerencie o acesso dos professores ao Trilha.</p>
         </div>
         <NewInvitation kind="teacher" disabled={refreshing} onCreated={showNewest} />
-      </div>
-
-      <div className="invitation-metrics" role="group" aria-label="Filtrar convites por situação">
-        {cards.map((card) => (
-          <button key={card.status} type="button" aria-pressed={status === card.status}
-            onClick={() => updateStatus(card.status)}>
-            <span>{card.label}<strong>
-              {card.status ? items.filter((item) => item.status === card.status).length : items.length}
-            </strong></span>
-            <span className={card.status ? teacherStatuses[card.status][1] : "total-icon"}>
-              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d={card.icon} />
-              </svg>
-            </span>
-          </button>
-        ))}
       </div>
 
       <section className="panel" aria-labelledby="teacher-list-title">
