@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trilha | Inscrições</title>
+<style>
+:root{--ink:#192b26;--muted:#53665e;--line:#dce5dd;--paper:#f5f7f1;--green:#155744;--dark:#112c23;--lime:#e0f891}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 system-ui,sans-serif}h1,h2,p{margin:0}h1{font-size:clamp(34px,5vw,55px);letter-spacing:-.065em;line-height:1.05}h2{font-size:22px;letter-spacing:-.04em}p{color:var(--muted)}button,input,select,textarea{font:inherit}button,a{touch-action:manipulation}a{color:var(--green)}button{cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:10px 15px;background:white;color:var(--ink);font-weight:650}button:hover{border-color:var(--green)}:focus-visible{outline:3px solid #508976;outline-offset:3px}.primary{background:var(--green);border-color:var(--green);color:white}.danger{color:#a42d36}.layout{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}.sidebar{background:var(--dark);color:#fff;padding:30px 22px;display:flex;flex-direction:column;gap:28px}.brand{display:flex;align-items:center;gap:10px;font-size:25px;font-weight:800;letter-spacing:-.05em}.mark{width:32px;height:32px;background:var(--lime);color:var(--dark);border-radius:9px;display:grid;place-items:center}.sidebar p{color:#b5c8be}.sidebar button{text-align:left;background:#214235;color:white;border-color:#35594a}.sidebar .bottom{margin-top:auto}.top{height:68px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;padding:0 clamp(18px,5vw,64px);background:#fcfdf8}.main{max-width:1300px;margin:auto;padding:38px clamp(18px,5vw,64px) 60px}.hero{display:flex;justify-content:space-between;align-items:end;gap:20px;margin-bottom:26px}.hero p{margin-top:12px}.overline{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--green);font-weight:800;margin-bottom:10px}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px}.card,.panel{border:1px solid var(--line);background:white;border-radius:16px}.card{padding:16px;text-align:left}.card strong{display:block;font-size:31px;line-height:1.2;letter-spacing:-.06em;margin-top:6px}.card.active{background:#edf5df;border-color:#aabe94}.panel{padding:22px}.panel + .panel{margin-top:16px}.filters,.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.filters{margin:14px 0}.filters input{flex:1;min-width:170px}.table{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:left}th,td{padding:12px;border-bottom:1px solid var(--line)}th{font-size:12px;color:var(--muted)}tr:last-child td{border-bottom:0}td small{display:block;color:var(--muted)}.pill{display:inline-block;border-radius:100px;padding:4px 10px;font-size:12px;font-weight:750;background:#edf0ee;color:#3c5149}.pending{background:#fff0d5;color:#774607}.correction{background:#efe7fc;color:#5c398a}.approved{background:#def3df;color:#21633c}.rejected{background:#fae5e5;color:#91313b}.invite{background:#e7eff9;color:#315783}.columns{display:grid;grid-template-columns:minmax(0,2fr) minmax(220px,1fr);gap:16px;align-items:start}.stack{display:grid;gap:14px}.stack .panel{margin:0}.fields,dl{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}label{display:grid;gap:5px;font-weight:650}input,select,textarea{border:1px solid #c6d2c9;border-radius:8px;padding:10px;background:#fcfdfb;color:var(--ink);min-width:0}textarea{resize:vertical;min-height:100px}input[type=checkbox]{width:auto}.check{display:flex;align-items:center}dt{font-size:12px;color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}.wide{grid-column:1/-1}.notice{background:#edf5df;padding:13px 15px;border-radius:10px;margin:14px 0;overflow-wrap:anywhere}.notice[role=alert]{background:#fae5e5}.login{min-height:100vh;display:grid;grid-template-columns:1fr 1fr}.cover{background:var(--dark);color:white;display:flex;flex-direction:column;justify-content:space-between;min-height:500px;padding:clamp(24px,6vw,80px);position:relative;overflow:hidden}.cover:after{content:"";position:absolute;width:310px;height:310px;border:1px solid #6f996f;border-radius:42%;right:-130px;bottom:-170px;box-shadow:0 0 0 24px #24473a,0 0 0 48px #1d3c31,0 0 0 72px #183529;transform:rotate(30deg)}.cover h1{color:var(--lime);max-width:440px}.cover p{color:#c7d7cc;margin-top:16px;max-width:350px}.cover small{color:#c7d7cc}.login-body{align-self:center;width:min(100%,490px);padding:32px;margin:auto}.login-body h2{font-size:34px}.tabs{display:flex;gap:8px;margin:20px 0}.tabs button[aria-pressed=true]{background:#e6f0e2;border-color:#aabea6}.login-body form{display:grid;gap:14px}.login-body .primary{width:100%}.subtle{font-size:13px;color:var(--muted)}.spaced{margin:14px 0}.step{color:var(--green);font-weight:750}.pagination{margin-top:15px;justify-content:space-between}.crumb{margin-bottom:16px}.crumb button{padding:6px 12px}
+.correction-fields{margin:0;padding:12px 16px;border:1px solid var(--line);border-radius:10px}.correction-fields legend{font-weight:700;padding:0 6px}.correction-fields .fields{margin:0}input:disabled,select:disabled{opacity:.65}
+.drawer{position:fixed;inset:0 0 0 auto;margin:0;width:min(620px,100%);max-width:100%;height:100dvh;max-height:100dvh;padding:0;border:0;border-left:1px solid var(--line);color:var(--ink);background:var(--paper);box-shadow:-14px 0 45px #112c2330}
+.drawer::backdrop{background:#112c2355}.drawer-header{position:sticky;top:0;display:flex;align-items:center;gap:12px;padding:14px 22px;background:white;border-bottom:1px solid var(--line)}.drawer-header button{font-size:22px;line-height:1;padding:6px 12px}.drawer-body{padding:22px}.drawer-body .hero{margin-bottom:16px}.drawer-body h1{font-size:clamp(27px,5vw,39px);overflow-wrap:anywhere}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.sidebar{flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 18px}.sidebar .bottom{margin:0 0 0 auto}.sidebar p{display:none}.columns{grid-template-columns:1fr}.login{grid-template-columns:1fr}.cover{min-height:250px;gap:24px}.cover small{display:none}}
+@media(max-width:540px){.hero{align-items:start;flex-direction:column}.cards{grid-template-columns:1fr 1fr}.fields,dl{grid-template-columns:1fr}.panel{padding:15px}.top{height:auto;min-height:50px;gap:10px}.main{padding-top:24px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const app = document.querySelector('#app');
+const labels = {
+  AWAITING_SUBMISSION:['Convite enviado','invite'], PENDING:['Em análise','pending'],
+  CORRECTION_REQUESTED:['Correção solicitada','correction'], APPROVED:['Aprovada','approved'],
+  REJECTED:['Rejeitada','rejected'], INVITATION_EXPIRED:['Convite expirado',''],
+  INVITATION_REVOKED:['Convite revogado',''], CORRECTION_EXPIRED:['Correção expirada','correction']
+};
+const levels = ['1º ano do ensino médio','2º ano do ensino médio','3º ano do ensino médio','Ensino médio completo','Ensino superior incompleto','Ensino superior completo','Outro'];
+const seed = [
+  {id:'mariana',name:'Mariana Costa',email:'mariana@exemplo.com',status:'PENDING'},
+  {id:'rafael',name:'Rafael Santos',email:'rafael@exemplo.com',status:'CORRECTION_REQUESTED',correctionFields:['school'],reason:'Confira o nome oficial da sua escola.'},
+  {id:'luiza',email:'luiza@exemplo.com',status:'AWAITING_SUBMISSION'},
+  {id:'beatriz',name:'Beatriz Lima',email:'beatriz@exemplo.com',status:'APPROVED'},
+  {id:'pedro',name:'Pedro Alves',email:'pedro@exemplo.com',status:'REJECTED',reason:'Os dados informados não puderam ser validados.'},
+  {id:'joao',email:'joao@exemplo.com',status:'INVITATION_EXPIRED'}
+].map((item,index) => ({
+  date:new Date(Date.now()-index*86400000).toISOString(),
+  ...(item.name ? {studentPhone:'(81) 98888-0000',birthDate:'2007-04-12',level:levels[3],school:'Escola Estadual do Recife',situation:'Concluído',schoolType:'Pública',contact:'Ana Oliveira',relationship:'Mãe',phone:'(81) 99999-0000',guardian:true} : {}),
+  ...item
+}));
+let records;
+let session;
+try {
+  records=JSON.parse(localStorage.getItem('trilha-prototipo-v1')) || seed;
+  session=JSON.parse(sessionStorage.getItem('trilha-sessao-v1'));
+} catch { records=seed; }
+let role='coordenador', search='', filter='', page=1, feedback='';
+const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const badge = status => '<span class="pill '+labels[status][1]+'">'+labels[status][0]+'</span>';
+const date = value => new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Recife'}).format(new Date(value));
+const brand='<div class="brand"><span class="mark" aria-hidden="true">↗</span>Trilha</div>';
+const notice = message => '<p class="notice" role="status">'+esc(message)+'</p>';
+const button = (label,target,style='') => '<button type="button" class="'+style+'" data-go="'+esc(target)+'">'+label+'</button>';
+const field = (label,name,type='text',value='',extra='') => '<label>'+label+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" required '+extra+'></label>';
+const select = (label,name,options,value='',optional=false) => '<label>'+label+'<select name="'+name+'" '+(optional?'':'required')+'><option value="">Selecione</option>'+options.map(option=>'<option '+(option===value?'selected':'')+'>'+option+'</option>').join('')+'</select></label>';
+const link = path => location.href.split('#')[0]+'#'+path;
+function save(){try{localStorage.setItem('trilha-prototipo-v1',JSON.stringify(records));}catch{}}
+function setSession(value){session=value;try{sessionStorage.setItem('trilha-sessao-v1',JSON.stringify(value));}catch{}}
+let drawerId=null;
+function go(path){
+  if(path.startsWith('detalhe/')&&session?.role==='coordenador'){
+    drawerId=path.split('/')[1];
+    path='painel';
+  }else drawerId=null;
+  if(location.hash==='#'+path)render();else location.hash=path;
+}
+function login(){
+  return '<div class="login"><section class="cover">'+brand+'<div><h1>Seu caminho começa aqui.</h1><p>Portal de inscrições do pré-vestibular Trilha.</p></div><small>Pré-vestibular Trilha</small></section><main class="login-body"><div class="overline">Portal de inscrições</div><h2>Entrar no Trilha</h2><div class="tabs"><button data-role="coordenador" aria-pressed="'+(role==='coordenador')+'">Coordenação</button><button data-role="aluno" aria-pressed="'+(role==='aluno')+'">Aluno</button></div><form data-form="login">'+field('E-mail','email','email',role==='coordenador'?'coordenacao@exemplo.com':'mariana@exemplo.com')+field('Senha','password','password','','autocomplete="current-password"')+'<button class="primary">Entrar</button><p class="subtle">Protótipo. Use qualquer senha e os e-mails de exemplo.</p><div id="error" role="alert"></div></form>'+button('Abrir convite de exemplo','convite/luiza')+'</main></div>';
+}
+function shell(title,content,area='coordenador'){
+  const coord=area==='coordenador';
+  return '<div class="layout"><aside class="sidebar">'+brand+'<p>'+(coord?'Área da coordenação':'Área do aluno')+'</p>'+button(coord?'Candidaturas':'Minha inscrição',coord?'painel':'aluno')+'<button class="bottom" data-logout>Sair</button></aside><div><header class="top"><span>Processo seletivo</span><span class="subtle">'+(coord?'Coordenação':'Área do aluno')+'</span></header><main class="main">'+(feedback?notice(feedback):'')+content+'</main></div></div>';
+}
+const heading = (section,title,desc='',action='') => '<div class="hero"><div><div class="overline">'+section+'</div><h1>'+title+'</h1>'+(desc?'<p>'+desc+'</p>':'')+'</div>'+action+'</div>';
+function dashboard(){
+  const groups=[['Total',''],['Em análise','PENDING'],['Correção solicitada','CORRECTION_REQUESTED'],['Aprovadas','APPROVED']];
+  return shell('Candidaturas',heading('Coordenação','Candidaturas','Acompanhe convites e inscrições do processo seletivo.',button('+ Novo convite','novo-convite','primary'))+
+  '<div class="cards">'+groups.map(([label,status])=>'<button class="card" data-filter="'+status+'">'+label+'<strong>'+records.filter(r=>!status||r.status===status).length+'</strong></button>').join('')+
+  '</div><section class="panel"><h2>Inscrições e convites</h2><div class="filters"><input id="search" type="search" aria-label="Buscar por nome ou e-mail" placeholder="Buscar por nome ou e-mail" value="'+esc(search)+'"><select id="status" aria-label="Filtrar por status"><option value="">Todos os status</option>'+Object.entries(labels).map(([key,[label]])=>'<option value="'+key+'" '+(key===filter?'selected':'')+'>'+label+'</option>').join('')+'</select></div><div id="results"></div></section>');
+}
+function results(){
+  const box=document.querySelector('#results');
+  if(!box)return;
+  document.querySelectorAll('[data-filter]').forEach(card=>{
+    card.classList.toggle('active',card.dataset.filter===filter);
+    card.setAttribute('aria-pressed',String(card.dataset.filter===filter));
+  });
+  const term=search.trim().toLocaleLowerCase('pt-BR');
+  const rows=records.filter(r=>(!filter||r.status===filter)&&((r.name||'')+' '+r.email).toLocaleLowerCase('pt-BR').includes(term));
+  const pages=Math.max(1,Math.ceil(rows.length/8));
+  page=Math.min(page,pages);
+  if(!rows.length){box.innerHTML=notice('Nenhuma inscrição encontrada.');return;}
+  box.innerHTML='<div class="table"><table><thead><tr><th scope="col">Candidato</th><th scope="col">Status</th><th scope="col">Atualização</th><th scope="col">Ação</th></tr></thead><tbody>'+
+  rows.slice((page-1)*8,page*8).map(r=>'<tr><td><strong>'+esc(r.name||'Convite de aluno')+'</strong><small>'+esc(r.email)+'</small></td><td>'+badge(r.status)+'</td><td>'+date(r.date)+'</td><td>'+'<button type="button" data-details="'+esc(r.id)+'">Ver detalhes</button>'+'</td></tr>').join('')+
+  '</tbody></table></div><div class="actions pagination"><span class="subtle">'+rows.length+' resultado(s) · Página '+page+' de '+pages+'</span>'+(pages>1?'<div><button data-page="-1" '+(page===1?'disabled':'')+'>Anterior</button> <button data-page="1" '+(page===pages?'disabled':'')+'>Próxima</button></div>':'')+'</div>';
+}
+const back = target => '<div class="crumb">'+button('← Voltar',target)+'</div>';
+function inviteCreate(){
+  return shell('Novo convite',back('painel')+heading('Coordenação','Novo convite','Gere um link de cadastro associado ao e-mail do aluno.')+
+  '<form class="panel stack" data-form="invite">'+field('E-mail do aluno','email','email')+'<div><button class="primary">Gerar link de convite</button></div><div id="error" role="alert"></div></form>');
+}
+function share(path,label){
+  return '<div class="actions spaced"><input aria-label="'+label+'" readonly value="'+esc(link(path))+'"><button data-copy="'+esc(path)+'">Copiar link</button>'+button('Abrir link',path)+'</div><p id="copy-status" role="status"></p>';
+}
+const dataLabels={name:'Nome completo',email:'E-mail',studentPhone:'Telefone do aluno',birthDate:'Nascimento',level:'Escolaridade',school:'Escola',situation:'Situação escolar',schoolType:'Tipo de escola',contact:'Nome do contato',relationship:'Parentesco',phone:'Telefone de emergência',guardian:'Responsável legal'};
+const correctableFields=Object.keys(dataLabels).filter(key=>key!=='email');
+const requestedFields=r=>r.correctionFields??correctableFields;
+function correctionSummary(r){
+  const fields=r.correctionFields;
+  return fields?.length?'<div class="spaced"><strong>Campos a corrigir</strong><ul>'+fields.map(key=>'<li>'+esc(dataLabels[key])+'</li>').join('')+'</ul></div>':'';
+}
+function details(r){
+  const content=heading('Candidatura',esc(r.name||'Convite de aluno'),esc(r.email));
+  if(!r.name){
+    return content+'<section class="panel"><h2>Convite de inscrição</h2><div class="spaced">'+badge(r.status)+'</div>'+
+      (r.status==='AWAITING_SUBMISSION'?share('convite/'+r.id,'Link de convite'):'')+'</section>';
+  }
+  const pending=r.status==='PENDING';
+  return content+'<div class="stack"><section class="panel"><h2>Status da candidatura</h2><div class="spaced">'+badge(r.status)+'</div><p>Atualizada em '+date(r.date)+'</p>'+
+    (r.reason?notice(r.reason):'')+correctionSummary(r)+(r.status==='CORRECTION_REQUESTED'?share('corrigir/'+r.id,'Link de correção'):'')+'</section>'+
+    '<section class="panel"><h2>Dados enviados</h2><dl>'+
+    Object.entries(dataLabels).map(([key,label])=>'<div><dt>'+label+'</dt><dd>'+esc(key==='guardian'?(r[key]?'Sim':'Não'):r[key]||'—')+'</dd></div>').join('')+
+    '</dl></section>'+
+    (pending?'<section class="panel stack"><h2>Decisão</h2>'+button('Aprovar candidatura','decisao/'+r.id+'/aprovar','primary')+button('Solicitar correção','decisao/'+r.id+'/corrigir')+button('Rejeitar candidatura','decisao/'+r.id+'/rejeitar','danger')+'</section>':'')+'</div>';
+}
+function showDrawer(r){
+  app.insertAdjacentHTML('beforeend','<dialog class="drawer" aria-labelledby="drawer-title"><header class="drawer-header"><form method="dialog"><button autofocus aria-label="Fechar detalhes">›</button></form><strong id="drawer-title">Detalhes da candidatura</strong></header><div class="drawer-body">'+details(r)+'</div></dialog>');
+  const drawer=app.querySelector('dialog');
+  drawer.addEventListener('click',event=>{
+    const bounds=drawer.getBoundingClientRect();
+    if(event.target===drawer && event.clientX<bounds.left)drawer.close();
+  });
+  drawer.addEventListener('close',()=>{
+    drawerId=null;
+    drawer.remove();
+    [...app.querySelectorAll('[data-details]')].find(button=>button.dataset.details===r.id)?.focus();
+  });
+  drawer.showModal();
+}
+const decisions={
+  aprovar:['Aprovar candidatura','A aprovação libera o acesso do aluno à plataforma.','Confirmar aprovação','APPROVED'],
+  corrigir:['Solicitar correção','O aluno poderá revisar e reenviar os dados da inscrição.','Enviar solicitação','CORRECTION_REQUESTED'],
+  rejeitar:['Rejeitar candidatura','A candidatura será encerrada e o aluno verá o motivo da decisão.','Confirmar rejeição','REJECTED']
+};
+function decide(r,action){
+  const [title,desc,submit]=decisions[action];
+  return shell(title,back('detalhe/'+r.id)+heading('Coordenação',title,esc(r.name))+
+    '<form class="panel stack" data-form="decision" data-id="'+esc(r.id)+'" data-action="'+action+'"><p>'+desc+'</p>'+
+    (action==='corrigir'?'<fieldset class="correction-fields"><legend>Campos a corrigir</legend><div class="fields">'+
+      correctableFields.map(key=>'<label class="check"><input type="checkbox" name="correctionFields" value="'+key+'"> '+dataLabels[key]+'</label>').join('')+'</div></fieldset>':'')+
+    (action==='aprovar'?'':'<label>'+(action==='corrigir'?'Motivo da solicitação':'Motivo da rejeição')+'<textarea name="reason" required maxlength="500"></textarea></label>')+
+    '<p id="decision-error" role="alert"></p>'+
+    '<div class="actions">'+button('Cancelar','detalhe/'+r.id)+'<button class="'+(action==='rejeitar'?'danger':'primary')+'">'+submit+'</button></div></form>');
+}
+function student(r){
+  const descriptions={PENDING:'Recebemos seus dados. A coordenação está analisando sua inscrição.',CORRECTION_REQUESTED:'A coordenação pediu uma atualização nos seus dados.',APPROVED:'Sua inscrição foi aprovada. Você já tem acesso à área do aluno.',REJECTED:'A coordenação encerrou a análise da sua inscrição.'};
+  return shell('Minha inscrição',heading('Área do aluno',r.status==='APPROVED'?'Bem-vindo, '+esc(r.name.split(' ')[0])+'!':'Minha inscrição')+
+  '<section class="panel"><h2>'+(r.status==='APPROVED'?'Página inicial do aluno':'Status da inscrição')+'</h2><div class="spaced">'+badge(r.status)+'</div><p>'+descriptions[r.status]+'</p>'+
+  (r.reason?notice(r.reason):'')+correctionSummary(r)+(r.status==='CORRECTION_REQUESTED'?button('Corrigir meus dados','corrigir/'+r.id,'primary'):'')+'</section>','aluno');
+}
+function studentForm(r,correcting){
+  return '<header class="top">'+brand+button('Ir para o login','login')+'</header><main class="main">'+
+  heading('Inscrição · Pré-vestibular Trilha',correcting?'Corrigir meus dados':'Criar conta de aluno',esc(r.email))+
+  (correcting?notice(r.reason)+correctionSummary(r):'')+'<form class="panel" data-form="'+(correcting?'correction':'registration')+'" data-id="'+esc(r.id)+'">'+
+  '<h2>Dados da conta</h2><div class="fields">'+field('Nome completo','name','text',r.name)+
+  (correcting?'':field('Crie uma senha','password','password','','autocomplete="new-password" minlength="8"'))+
+  field('E-mail do aluno','email','email',r.email,'readonly autocomplete="email"')+
+  field('Telefone do aluno','studentPhone','tel',r.studentPhone,'autocomplete="tel"')+
+  field('Data de nascimento','birthDate','date',r.birthDate)+'</div>'+
+  '<h2>Dados escolares</h2><div class="fields">'+select('Escolaridade','level',levels,r.level)+field('Nome da escola','school','text',r.school)+
+  select('Situação escolar','situation',['Cursando','Concluído'],r.situation)+select('Tipo de escola (opcional)','schoolType',['Pública','Privada'],r.schoolType,true)+'</div>'+
+  '<h2>Contato de emergência</h2><div class="fields">'+field('Nome do contato','contact','text',r.contact)+field('Parentesco','relationship','text',r.relationship)+field('Telefone','phone','tel',r.phone)+
+  '<label class="check"><input type="checkbox" name="guardian" '+(r.guardian?'checked':'')+'> É responsável legal</label></div>'+
+  '<button class="primary">'+(correcting?'Reenviar inscrição':'Criar conta e enviar inscrição')+'</button></form></main>';
+}
+function render(){
+  const [screen,id,action]=location.hash.slice(1).split('/');
+  const r=records.find(item=>item.id===id);
+  const coordinator=session?.role==='coordenador';
+  const currentStudent=records.find(item=>item.id===session?.id);
+  const coordScreens=['painel','novo-convite','detalhe','decisao'];
+  if(coordScreens.includes(screen)&&!coordinator){role='coordenador';app.innerHTML=login();return;}
+  if(screen==='painel')app.innerHTML=dashboard();
+  else if(screen==='novo-convite')app.innerHTML=inviteCreate();
+  else if(screen==='detalhe'&&r){go('detalhe/'+r.id);return;}
+  else if(screen==='decisao'&&r?.status==='PENDING'&&decisions[action])app.innerHTML=decide(r,action);
+  else if(screen==='aluno'&&currentStudent)app.innerHTML=student(currentStudent);
+  else if(screen==='convite'&&r?.status==='AWAITING_SUBMISSION')app.innerHTML=studentForm(r,false);
+  else if(screen==='corrigir'&&r?.status==='CORRECTION_REQUESTED'){
+    app.innerHTML=studentForm(r,true);
+    for(const input of app.querySelectorAll('form[data-form="correction"] input, form[data-form="correction"] select')){
+      input.disabled=!requestedFields(r).includes(input.name);
+    }
+  }
+  else if(['convite','corrigir'].includes(screen))app.innerHTML='<main class="main">'+heading('Inscrição','Link indisponível','Este link pode já ter sido usado, expirado ou revogado.',button('Ir para o login','login','primary'))+'</main>';
+  else {if(screen==='aluno')role='aluno';app.innerHTML=login();}
+  results();
+  if(screen==='painel'&&drawerId){
+    const selected=records.find(item=>item.id===drawerId);
+    if(selected)showDrawer(selected);
+  }
+}
+function update(r,changes){
+  Object.assign(r,changes,{date:new Date().toISOString()});
+  records.sort((a,b)=>b.date.localeCompare(a.date));
+  save();
+}
+app.addEventListener('click',async event=>{
+  const b=event.target.closest('button');
+  if(!b)return;
+  if(b.dataset.details){
+    const selected=records.find(item=>item.id===b.dataset.details);
+    if(selected&&session?.role==='coordenador'){drawerId=selected.id;showDrawer(selected);}
+  }
+  if(b.dataset.go){feedback='';go(b.dataset.go);}
+  if(b.dataset.role){role=b.dataset.role;render();}
+  if(b.hasAttribute('data-logout')){setSession(null);feedback='';go('login');}
+  if(b.dataset.filter!==undefined){filter=b.dataset.filter;page=1;document.querySelector('#status').value=filter;results();}
+  if(b.dataset.page){page+=Number(b.dataset.page);results();}
+  if(b.dataset.copy){
+    const status=document.querySelector('#copy-status');
+    try{await navigator.clipboard.writeText(link(b.dataset.copy));status.textContent='Link copiado.';}
+    catch{b.parentElement.querySelector('input').select();status.textContent='Link selecionado. Use o comando de copiar do seu dispositivo.';}
+  }
+});
+app.addEventListener('input',event=>{
+  if(event.target.id==='search'){search=event.target.value;page=1;results();}
+});
+app.addEventListener('change',event=>{
+  if(event.target.id==='status'){filter=event.target.value;page=1;results();}
+});
+app.addEventListener('submit',event=>{
+  const form=event.target;
+  const {form:kind,id,action}=form.dataset;
+  if(!kind)return;
+  event.preventDefault();
+  const r=records.find(item=>item.id===id);
+  const formData=new FormData(form);
+  const values=Object.fromEntries(formData);
+  const email=values.email?.trim().toLowerCase();
+  feedback='';
+  if(kind==='login'){
+    if(role==='coordenador'&&email==='coordenacao@exemplo.com'){
+      setSession({role});go('painel');return;
+    }
+    const account=records.find(item=>item.name&&item.email===email);
+    if(role==='aluno'&&account){setSession({role,id:account.id});go('aluno');return;}
+    form.querySelector('#error').textContent='Use o e-mail de uma conta de demonstração.';
+  }
+  if(kind==='invite'&&session?.role==='coordenador'){
+    if(records.some(item=>item.email===email&&!['INVITATION_EXPIRED','INVITATION_REVOKED'].includes(item.status))){
+      form.querySelector('#error').textContent='Já existe um convite ou uma candidatura para este e-mail.';return;
+    }
+    const newId=crypto.randomUUID();
+    const invitation={id:newId,email,status:'AWAITING_SUBMISSION'};
+    records.unshift(invitation);update(invitation,{});
+    feedback='Convite criado. Copie o link para compartilhar com o aluno.';
+    go('detalhe/'+newId);
+  }
+  if(kind==='decision'&&session?.role==='coordenador'&&r?.status==='PENDING'&&decisions[action]){
+    const reason=values.reason?.trim()||'';
+    const selected=formData.getAll('correctionFields');
+    const correctionFields=correctableFields.filter(key=>selected.includes(key));
+    if(action==='corrigir'&&(!correctionFields.length||!reason)){
+      form.querySelector('#decision-error').textContent='Selecione pelo menos um campo e informe o motivo da solicitação.';
+      return;
+    }
+    update(r,{status:decisions[action][3],reason,correctionFields});
+    feedback='Decisão registrada.';go('detalhe/'+id);
+  }
+  if((kind==='registration'&&r?.status==='AWAITING_SUBMISSION')||(kind==='correction'&&r?.status==='CORRECTION_REQUESTED')){
+    const {password,guardian,...data}=values;
+    const coordinator=session?.role==='coordenador';
+    const changes=kind==='correction'
+      ? Object.fromEntries(Object.entries(data).filter(([key])=>requestedFields(r).includes(key)))
+      : {...data,email:r.email};
+    if(kind==='registration'||requestedFields(r).includes('guardian'))changes.guardian=guardian==='on';
+    update(r,{...changes,status:'PENDING',reason:'',correctionFields:[]});
+    if(coordinator&&kind==='correction'){
+      feedback='Dados corrigidos. A candidatura voltou para análise.';go('detalhe/'+id);
+    }else{
+      setSession({role:'aluno',id});role='aluno';
+      feedback=kind==='registration'?'Conta criada e inscrição enviada.':'Dados corrigidos e reenviados para análise.';
+      go('aluno');
+    }
+  }
+});
+window.addEventListener('hashchange',()=>{window.scrollTo(0,0);render();});
+if(!location.hash&&session)go(session.role==='coordenador'?'painel':'aluno');
+render();
+</script>
+</body>
+</html>
