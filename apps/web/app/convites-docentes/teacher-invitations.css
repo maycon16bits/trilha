@@ -1,0 +1,218 @@
+.teacher-heading {
+  margin-bottom: 26px;
+}
+
+.teacher-heading .intro {
+  margin-bottom: 0;
+}
+
+.invitation-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.invitation-metrics button {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 18px;
+  text-align: left;
+  border-radius: 16px;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--muted);
+}
+
+.invitation-metrics button[aria-pressed="true"] {
+  background: #edf5df;
+  border-color: #aabe94;
+}
+
+.invitation-metrics strong {
+  display: block;
+  color: var(--ink);
+  font-size: 32px;
+  letter-spacing: -.05em;
+  line-height: 1;
+  margin-top: 10px;
+}
+
+.invitation-metrics button > span:last-child {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+}
+
+.total-icon {
+  background: #dceac9;
+  color: var(--green);
+}
+
+.teacher-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.teacher-filters label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1 1 210px;
+}
+
+.teacher-filters svg {
+  position: absolute;
+  left: 14px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.teacher-filters input {
+  width: 100%;
+  padding-left: 42px;
+  font-weight: 400;
+}
+
+.teacher-filters select {
+  flex: 0 1 210px;
+}
+
+.refresh-invitations {
+  padding: 6px 0;
+  border: 0;
+  color: var(--green);
+  font-size: 14px;
+}
+
+.refresh-invitations:hover {
+  text-decoration: underline;
+}
+
+.teacher-invitations th {
+  background: #f6f8f5;
+}
+
+.teacher-invitations td:first-child {
+  overflow-wrap: anywhere;
+  width: 36%;
+}
+
+.teacher-invitations td {
+  font-size: 14px;
+}
+
+.teacher-invitations td:last-child {
+  text-align: right;
+}
+
+.teacher-invitations .drawer {
+  text-align: left;
+  font-size: 15px;
+}
+
+.teacher-invitations time {
+  color: var(--muted);
+}
+
+.teacher-invitations .mobile-label {
+  display: none;
+}
+
+.teacher-invitations .pill::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  margin: 0 7px 2px 0;
+}
+
+@media (min-width: 851px) and (max-width: 1110px), (max-width: 790px) {
+  .invitation-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .invitation-metrics button {
+    padding: 14px;
+    font-size: 13px;
+  }
+  .invitation-metrics strong {
+    font-size: 27px;
+  }
+}
+
+@media (min-width: 851px) and (max-width: 990px), (max-width: 720px) {
+  .teacher-invitations table, .teacher-invitations tbody {
+    display: block;
+  }
+
+  .teacher-invitations thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  .teacher-invitations tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-items: center;
+    border-top: 1px solid var(--line);
+    padding: 16px 0;
+  }
+
+  .teacher-invitations td:first-child {
+    width: auto;
+    grid-column: 1 / -1;
+  }
+
+  .teacher-invitations td:last-child {
+    grid-row: 2;
+    grid-column: 2;
+  }
+
+  .teacher-invitations td {
+    padding: 0;
+    border: none;
+  }
+
+  .teacher-invitations .mobile-label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .teacher-invitations .pagination {
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+  }
+}
+
+@media (max-width: 540px) {
+  .teacher-heading > button, .teacher-filters select {
+    flex: 1 1 100%;
+  }
+  .invitation-metrics button > span:last-child {
+    width: 26px;
+    height: 26px;
+  }
+  .invitation-metrics svg {
+    width: 16px;
+  }
+  .teacher-invitations .view-details {
+    font-size: 13px;
+    padding: 7px 9px;
+  }
+}
