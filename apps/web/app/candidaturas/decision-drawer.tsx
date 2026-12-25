@@ -1,7 +1,7 @@
 import { useActionState, useState } from "react";
 import { decideApplication, type ApplicationData } from "./actions";
 import { correctionFields, decisions, type CorrectionField, type Decision, type DecisionResult } from "./decision";
-import { Drawer } from "./drawer";
+import { Drawer } from "../_coordinator/drawer";
 
 type Props = {
   studentId: string;

@@ -4,7 +4,7 @@ import { useActionState, useTransition } from "react";
 import { ApplicationDetails } from "./application-details";
 import { ApplicationFilterForm } from "./application-filter-form";
 import { statuses, type ApplicationFilters } from "./filters";
-import { NewInvitation } from "./new-invitation";
+import { NewInvitation } from "../_coordinator/new-invitation";
 import { searchApplications } from "./search";
 
 const dateFormatter = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Recife" });
@@ -31,7 +31,7 @@ export function ApplicationList({ initial }: { initial: ListState }) {
       <div className="application-list-header">
         <div className="list-heading">
           <h2 id="list-title">Inscrições e convites</h2>
-          <NewInvitation disabled={pending} onCreated={refresh} />
+          <NewInvitation kind="student" disabled={pending} onCreated={refresh} />
         </div>
         <ApplicationFilterForm search={search} status={status} run={run} pending={pending} />
       </div>

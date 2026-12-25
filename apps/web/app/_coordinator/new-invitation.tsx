@@ -1,28 +1,30 @@
 import { useActionState, useState } from "react";
-import { createInvitation } from "./actions";
+import { createInvitation } from "./invitation-actions";
+import { invitationTargets, type InvitationKind } from "./invitations";
 import { Drawer } from "./drawer";
 import { InvitationLink } from "./invitation-link";
 
-type Props = { disabled: boolean; onCreated: () => void };
+type Props = { kind: InvitationKind; disabled: boolean; onCreated: () => void };
 
-export function NewInvitation({ disabled, onCreated }: Props) {
+export function NewInvitation({ kind, disabled, onCreated }: Props) {
   const [open, setOpen] = useState(false);
 
   return (
     <>
-      <button className="primary" type="button" disabled={disabled} onClick={() => setOpen(true)}>
+      <button className="primary" type="button" aria-haspopup="dialog" disabled={disabled} onClick={() => setOpen(true)}>
         + Novo convite
       </button>
-      {open && <InvitationForm onClose={() => setOpen(false)} onCreated={onCreated} />}
+      {open && <InvitationForm kind={kind} onClose={() => setOpen(false)} onCreated={onCreated} />}
     </>
   );
 }
 
-function InvitationForm({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+function InvitationForm({ kind, onClose, onCreated }: Omit<Props, "disabled"> & { onClose: () => void }) {
+  const { recipient } = invitationTargets[kind];
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [result, submit, pending] = useActionState(
-    (_previous: Awaited<ReturnType<typeof createInvitation>> | null, form: FormData) => createInvitation(form),
+    (_previous: Awaited<ReturnType<typeof createInvitation>> | null, form: FormData) => createInvitation(kind, form),
     null,
   );
 
@@ -31,23 +33,25 @@ function InvitationForm({ onClose, onCreated }: { onClose: () => void; onCreated
     if (result?.invitation) onCreated();
   }
 
+  const title = kind === "teacher" ? "Convidar professor" : "Novo convite";
   return (
-    <Drawer title={result?.invitation ? "Convite criado" : "Novo convite"} busy={pending} onClose={close}>
+    <Drawer title={result?.invitation ? "Convite criado" : title} busy={pending} onClose={close}>
       {result?.invitation ? (
         <section className="panel invitation-form">
           <h3>{result.invitation.email}</h3>
           <p>{result.invitation.phone}</p>
-          <InvitationLink invitation={result.invitation} onClose={close} />
+          <InvitationLink kind={kind} invitation={result.invitation} onClose={close} />
         </section>
       ) : (
         <form action={submit} className="panel invitation-form">
-          <h3>Dados do aluno</h3>
-          <p>Confira os dados antes de gerar o link. O aluno usará esses contatos no cadastro.</p>
+          <h3>Dados do {recipient}</h3>
+          <p>Confira os dados antes de gerar o link. O {recipient} usará esses contatos no cadastro.</p>
           <label>
-            E-mail do aluno
+            E-mail do {recipient}
             <input
               name="email"
               type="email"
+              placeholder="nome@exemplo.com"
               autoComplete="off"
               required
               maxLength={254}

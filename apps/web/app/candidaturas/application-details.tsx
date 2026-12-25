@@ -2,8 +2,8 @@ import { Suspense, use, useState } from "react";
 import { getApplication, type ApplicationData } from "./actions";
 import { DecisionDrawer } from "./decision-drawer";
 import { correctionFields, type Decision } from "./decision";
-import { Drawer } from "./drawer";
-import { InvitationDetails } from "./invitation-details";
+import { Drawer } from "../_coordinator/drawer";
+import { InvitationDetails } from "../_coordinator/invitation-details";
 import { statuses } from "./filters";
 import type { ApplicationItem } from "./search";
 
@@ -26,7 +26,7 @@ type DetailsRequest = ReturnType<typeof getApplication>;
 
 export function ApplicationDetails({ item, onChanged }: { item: ApplicationItem; onChanged: () => void }) {
   if (!item.studentId && item.invitationId) {
-    return <InvitationDetails invitationId={item.invitationId} email={item.email} onChanged={onChanged} />;
+    return <InvitationDetails kind="student" invitationId={item.invitationId} email={item.email} onChanged={onChanged} />;
   }
 
   return <StudentApplicationDetails item={item} onChanged={onChanged} />;

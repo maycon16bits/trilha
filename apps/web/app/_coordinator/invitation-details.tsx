@@ -1,7 +1,7 @@
 import { Suspense, use, useActionState, useState } from "react";
-import { getInvitation, reissueInvitation, revokeInvitation, type InvitationDetailsData } from "./actions";
+import { getInvitation, reissueInvitation, revokeInvitation } from "./invitation-actions";
 import { Drawer } from "./drawer";
-import { statuses } from "./filters";
+import { invitationTargets, teacherStatuses, type InvitationDetailsData, type InvitationKind } from "./invitations";
 import { InvitationLink } from "./invitation-link";
 
 type DetailsRequest = ReturnType<typeof getInvitation>;
@@ -16,25 +16,27 @@ const date = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Recife",
 });
 
-const invitationStatuses = {
-  AWAITING_SUBMISSION: statuses.AWAITING_SUBMISSION,
-  EXPIRED: statuses.INVITATION_EXPIRED,
-  REVOKED: statuses.INVITATION_REVOKED,
+const studentStatuses = {
+  OPEN: ["Convite enviado", "invite"],
+  EXPIRED: ["Convite expirado", "neutral"],
+  REVOKED: ["Convite revogado", "neutral"],
   USED: ["Convite utilizado", "neutral"],
 } as const;
 
 export function InvitationDetails({
+  kind,
   invitationId,
   email,
   onChanged,
 }: {
+  kind: InvitationKind;
   invitationId: string;
   email: string;
-  onChanged: () => void;
+  onChanged: (action: InvitationAction) => void;
 }) {
   const [request, setRequest] = useState<DetailsRequest | null>(null);
   function open() {
-    setRequest(getInvitation(invitationId));
+    setRequest(getInvitation(kind, invitationId));
   }
 
   return (
@@ -44,6 +46,7 @@ export function InvitationDetails({
       </button>
       {request && (
         <InvitationDrawer
+          kind={kind}
           invitationId={invitationId}
           request={request}
           retry={open}
@@ -56,36 +59,39 @@ export function InvitationDetails({
 }
 
 function InvitationDrawer({
+  kind,
   invitationId,
   request,
   retry,
   onClose,
   onChanged,
 }: {
+  kind: InvitationKind;
   invitationId: string;
   request: DetailsRequest;
   retry: () => void;
   onClose: () => void;
-  onChanged: () => void;
+  onChanged: (action: InvitationAction) => void;
 }) {
   const [result, submit, pending] = useActionState(
     async (_previous: MutationResult | null, action: InvitationAction): Promise<MutationResult> =>
       action === "reissue"
-        ? { action, ...(await reissueInvitation(invitationId)) }
-        : { action, ...(await revokeInvitation(invitationId)) },
+        ? { action, ...(await reissueInvitation(kind, invitationId)) }
+        : { action, ...(await revokeInvitation(kind, invitationId)) },
     null,
   );
 
   function close() {
     onClose();
     // Se o convite sair do filtro atual, a confirmação permanece visível até fechar o painel.
-    if (result?.refresh) onChanged();
+    if (result?.refresh) onChanged(result.action);
   }
 
   return (
     <Drawer title="Detalhes do convite" busy={pending} onClose={close}>
       <Suspense fallback={<p role="status">Carregando convite…</p>}>
         <InvitationContent
+          kind={kind}
           request={request}
           retry={retry}
           result={result}
@@ -99,6 +105,7 @@ function InvitationDrawer({
 }
 
 function InvitationContent({
+  kind,
   request,
   retry,
   result,
@@ -106,6 +113,7 @@ function InvitationContent({
   pending,
   close,
 }: {
+  kind: InvitationKind;
   request: DetailsRequest;
   retry: () => void;
   result: MutationResult | null;
@@ -131,10 +139,10 @@ function InvitationContent({
     return (
       <section className="panel invitation-form">
         <h3>Convite reemitido</h3>
-        <p role="status">O link anterior foi invalidado. Compartilhe o novo link com o aluno.</p>
+        <p role="status">O link anterior foi invalidado. Compartilhe o novo link com o {invitationTargets[kind].recipient}.</p>
         <p>{data.email}</p>
         <p>{data.phone}</p>
-        <InvitationLink invitation={result.invitation} />
+        <InvitationLink kind={kind} invitation={result.invitation} onClose={close} />
       </section>
     );
   }
@@ -142,7 +150,7 @@ function InvitationContent({
   if (result?.action === "revoke" && "revoked" in result) {
     return (
       <>
-        <InvitationSummary data={{ ...data, status: "REVOKED", linkStatus: "CLOSED", token: null }} />
+        <InvitationSummary kind={kind} data={{ ...data, status: "REVOKED", linkStatus: "CLOSED", token: null }} />
         <section className="panel invitation-form">
           <h3>Convite cancelado</h3>
           <p role="status">O link anterior foi invalidado. Nenhum novo convite foi gerado.</p>
@@ -170,19 +178,19 @@ function InvitationContent({
     );
   }
 
-  const open = data.status === "AWAITING_SUBMISSION";
+  const open = data.status === "OPEN";
   const linkAvailable = data.linkStatus === "AVAILABLE" && data.token;
   const canReissue = data.linkStatus === "UNRECOVERABLE";
 
   return (
     <>
-      <InvitationSummary data={data} />
+      <InvitationSummary kind={kind} data={data} />
       {open ? (
         <>
           {!pending && linkAvailable && (
             <section className="panel invitation-form">
-              <h3>Link para criação da conta</h3>
-              <InvitationLink invitation={{ token: linkAvailable, expiresAt: data.expiresAt }} />
+              <h3>{kind === "teacher" ? "Link do convite docente" : "Link para criação da conta"}</h3>
+              <InvitationLink kind={kind} invitation={{ token: linkAvailable, expiresAt: data.expiresAt }} />
             </section>
           )}
           {canReissue && (
@@ -238,21 +246,25 @@ function InvitationContent({
           )}
         </>
       ) : (
-        <p className="notice">O convite não está mais aberto. O link de criação da conta não está disponível.</p>
+        <p className="notice">
+          {data.status === "USED"
+            ? "Este convite já foi usado para criar uma conta."
+            : "Este link perdeu a validade. Se necessário, crie um novo convite."}
+        </p>
       )}
     </>
   );
 }
 
-function InvitationSummary({ data }: { data: InvitationDetailsData }) {
-  const [label, tone] = invitationStatuses[data.status];
+function InvitationSummary({ kind, data }: { kind: InvitationKind; data: InvitationDetailsData }) {
+  const [label, tone] = (kind === "teacher" ? teacherStatuses : studentStatuses)[data.status];
   return (
     <section className="panel">
       <span className={"pill " + tone}>{label}</span>
       <h3>{data.email}</h3>
       <dl className="detail-grid">
         <div>
-          <dt>Telefone do aluno</dt>
+          <dt>Telefone do {invitationTargets[kind].recipient}</dt>
           <dd>{data.phone}</dd>
         </div>
         <div>

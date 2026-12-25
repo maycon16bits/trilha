@@ -1,14 +1,16 @@
 import { useRef, useState } from "react";
+import { invitationTargets, type InvitationKind } from "./invitations";
 
 type InvitationLinkProps = {
+  kind: InvitationKind;
   invitation: { token: string; expiresAt: string };
   onClose?: () => void;
 };
 
-export function InvitationLink({ invitation, onClose }: InvitationLinkProps) {
+export function InvitationLink({ kind, invitation, onClose }: InvitationLinkProps) {
   const input = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState("");
-  const link = window.location.origin + "/convite#token=" + encodeURIComponent(invitation.token);
+  const link = window.location.origin + invitationTargets[kind].path + "#token=" + encodeURIComponent(invitation.token);
   const expiration = new Date(invitation.expiresAt).toLocaleString("pt-BR", {
     dateStyle: "short",
     timeStyle: "short",
@@ -33,7 +35,10 @@ export function InvitationLink({ invitation, onClose }: InvitationLinkProps) {
         Link de convite
         <input ref={input} readOnly value={link} onFocus={(event) => event.target.select()} />
       </label>
-      <p>Você pode voltar aos detalhes do convite para copiar o mesmo link enquanto ele estiver aberto.</p>
+      <p>
+        Compartilhe o link apenas com o {invitationTargets[kind].recipient}. Enquanto o convite estiver aberto,
+        você poderá copiar o link novamente nos detalhes.
+      </p>
       <div className="drawer-actions">
         {onClose && (
           <button type="button" onClick={onClose}>
