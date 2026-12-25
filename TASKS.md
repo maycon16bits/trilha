@@ -1,6 +1,6 @@
 # Trilha — Guia de tarefas do MVP
 
-**E1 concluída. Entrega atual — [E2 · Entrada do professor](#e2).** As tarefas **04B**, **04F**, **05B**, **05F**, **06B** e **06F** aguardam validação.
+**E1 e E2 concluídas. Próxima entrega — [E3 · Organização acadêmica](#e3).** Começar pela tarefa **07B** — Manter catálogo de disciplinas.
 
 Este guia acompanha as tarefas do projeto. As regras de negócio ficam em [SPEC.md](./SPEC.md), as convenções em [AGENTS.md](./AGENTS.md) e os contratos da API em [OpenAPI](./docs/openapi.yaml).
 
@@ -9,8 +9,8 @@ Este guia acompanha as tarefas do projeto. As regras de negócio ficam em [SPEC.
 | Entrega | Pares | Dependências | Situação |
 | --- | --- | --- | --- |
 | [E1 · Candidaturas e convites](#e1) | 01–03 | Base existente | Concluída |
-| [E2 · Entrada do professor](#e2) | 04–06 | Login e convites existentes | Aguardando validação |
-| [E3 · Organização acadêmica](#e3) | 07–12 | E1, E2 | Pendente |
+| [E2 · Entrada do professor](#e2) | 04–06 | Login e convites existentes | Concluída |
+| [E3 · Organização acadêmica](#e3) | 07–12 | E1, E2 | Próxima |
 | [E4 · Criação e publicação de exercícios](#e4) | 13–17 | E3 | Pendente |
 | [E5 · Resolução de listas](#e5) | 18–21 | E4 | Pendente |
 | [E6 · Estudo livre e manutenção do banco](#e6) | 22–26 | E5 | Pendente |
@@ -90,49 +90,49 @@ Os três pares desta entrega estão concluídos. A correção usa a sessão do a
 
 **Referências** — RF-02, 04 e 05.
 
-No aceite docente, o professor informa nome e senha. A API obtém os contatos do convite e ativa a conta sem aprovação (D18 e D22).
+Os três pares desta entrega estão concluídos. No aceite docente, o professor informa nome e senha. A API obtém os contatos do convite e ativa a conta sem aprovação (D18 e D22).
 
 ### 04 · Convites para professores
 
-- [ ] **[BE] Emitir convites docentes** · `04B` · Média
+- [x] **[BE] Emitir convites docentes** · `04B` · Média
   - **O que fazer** — Permitir que a coordenação crie, liste, consulte, revogue e reemita convites `TEACHER`. Preservar o fluxo `STUDENT` e oferecer a consulta dos contatos do convite docente válido.
   - **Por quê** — Separar a entrada de professores da aprovação de alunos e impedir a escolha indevida de perfil.
   - **Entregável** — A coordenação emite um convite docente e recupera seu link. A API rejeita e-mail já cadastrado, convite aberto duplicado e criação por outro perfil. Convites docentes ficam fora das candidaturas de alunos.
-  - **Situação** — Rotas em `/teacher-invitations` implementadas e documentadas. Aguardando validação dos testes, typecheck e lint.
+  - **Situação** — Rotas em `/teacher-invitations` implementadas e documentadas.
 
-- [ ] **[FE] Convidar professores** · `04F` · Média
+- [x] **[FE] Convidar professores** · `04F` · Média
   - **O que fazer** — Adicionar à área da coordenação uma lista de convites docentes e um formulário com e-mail e telefone. Exibir situação e ações disponíveis nos detalhes.
   - **Por quê** — Permitir que a coordenação acompanhe a entrada da equipe sem misturá-la à fila de alunos.
   - **Entregável** — A coordenação cria, copia e cancela um convite. O painel reflete a mudança e oferece reemissão quando permitida pela API.
-  - **Situação** — Painel implementado em `/convites-docentes`, aguardando validação. O link abre o cadastro da 05F.
+  - **Situação** — Painel implementado em `/convites-docentes`. O link abre o cadastro da 05F.
 
 ### 05 · Cadastro do professor
 
-- [ ] **[BE] Aceitar convite docente** · `05B` · Difícil
+- [x] **[BE] Aceitar convite docente** · `05B` · Difícil
   - **O que fazer** — Validar o convite `TEACHER`, obter os contatos dele e criar `User` e `StaffProfile` na mesma transação que consome o convite.
   - **Por quê** — Evitar contas sem perfil, duplicidade no aceite e criação indevida de cadastro estudantil.
   - **Entregável** — O aceite gera uma conta docente ativa conforme D22. Reutilização e convite de outro perfil são recusados. Falhas de gravação preservam o convite e não deixam conta parcial.
-  - **Situação** — `POST /teacher-invitations/accept` implementado e documentado. Aguardando validação dos testes, typecheck e lint.
+  - **Situação** — `POST /teacher-invitations/accept` implementado e documentado.
 
-- [ ] **[FE] Cadastrar professor por convite** · `05F` · Média
+- [x] **[FE] Cadastrar professor por convite** · `05F` · Média
   - **O que fazer** — Exibir e-mail e telefone bloqueados, solicitar nome e senha, enviar apenas `token`, `name` e `password` e tratar convites indisponíveis.
   - **Por quê** — Permitir que o professor crie a conta com os contatos previamente cadastrados.
   - **Entregável** — O professor conclui o cadastro e chega ao login docente. Um convite expirado, revogado ou usado apresenta orientação para o próximo passo.
-  - **Situação** — Cadastro implementado em `/convite/professor` com consulta dos contatos e redirecionamento para `/?area=professor`. Aguardando validação.
+  - **Situação** — Cadastro implementado em `/convite/professor` com consulta dos contatos e redirecionamento para `/?area=professor`.
 
 ### 06 · Acesso do professor
 
-- [ ] **[BE] Consultar o perfil docente** · `06B` · Fácil
+- [x] **[BE] Consultar o perfil docente** · `06B` · Fácil
   - **O que fazer** — Reutilizar a autenticação existente e consultar o próprio perfil docente pelo usuário da sessão. Conferir papel e conta ativa no banco.
   - **Por quê** — Permitir que a área docente identifique o professor com segurança.
   - **Entregável** — O professor recebe apenas seu perfil. A consulta recusa sessão inválida, conta inativa e outros papéis.
-  - **Situação** — `GET /teachers/me` implementado e documentado. Aguardando validação dos testes, typecheck e lint.
+  - **Situação** — `GET /teachers/me` implementado e documentado.
 
-- [ ] **[FE] Entrar na área do professor** · `06F` · Fácil
+- [x] **[FE] Entrar na área do professor** · `06F` · Fácil
   - **O que fazer** — Incluir a opção Professor no login, tratar a sessão `TEACHER` e direcionar à página inicial docente.
   - **Por quê** — Dar ao professor um caminho de entrada independente da candidatura de aluno.
   - **Entregável** — O professor entra, vê sua identificação e sai. A sessão expirada volta ao login e os outros perfis mantêm seus destinos.
-  - **Situação** — Login, página `/professor`, consulta de `GET /teachers/me` e saída implementados. Aguardando validação. A listagem de turmas depende das tarefas 11B e 11F.
+  - **Situação** — Login, página `/professor`, consulta de `GET /teachers/me` e saída implementados. A listagem de turmas depende das tarefas 11B e 11F.
 
 <a id="e3"></a>
 
