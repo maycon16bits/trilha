@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import request from "supertest";
-import { ListStudentApplicationsUseCase } from "../../application/identity/Student";
+import { ListStudentApplicationsUseCase } from "../../application/identity/student";
 import {
   INVITATION_REPOSITORY,
   STUDENT_APPLICATION_CORRECTION_REPOSITORY,

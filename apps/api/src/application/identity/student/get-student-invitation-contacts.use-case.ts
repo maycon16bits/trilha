@@ -2,7 +2,7 @@ import { Inject, Service } from "typedi";
 import { CRYPTO_SERVICE, INVITATION_REPOSITORY } from "../../tokens";
 import { UserRole } from "../../../domain/identity/enums";
 import type { InvitationRepository } from "../../../domain/identity/repositories";
-import { getInvitationContacts } from "../Invitations/invitation-access";
+import { getInvitationContacts } from "../invitations/invitation-access";
 
 @Service()
 export class GetStudentInvitationContactsUseCase {

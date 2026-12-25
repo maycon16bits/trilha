@@ -1,7 +1,7 @@
 import { Body, Header, HttpCode, JsonController, OnUndefined, Post, Req } from "routing-controllers";
 import { Authenticated, type AuthenticatedRequest } from "../middleware/authentication.middleware";
 import { Service } from "typedi";
-import { AuthenticateUserUseCase } from "../../application/identity/Auth/authenticate-user.use-case";
+import { AuthenticateUserUseCase } from "../../application/identity/auth/authenticate-user.use-case";
 import { AuthenticateUserDto } from "../dtos/authenticate-user.dto";
 
 @Service()

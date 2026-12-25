@@ -12,8 +12,8 @@ import type {
   StudentApplicationCorrectionField,
   StudentApplicationCorrectionRequest,
   StudentApplicationCorrectionRequestRepository,
-} from "../../../application/identity/Student";
-import { StudentApplicationCorrectionUnavailableError } from "../../../application/identity/Student";
+} from "../../../application/identity/student";
+import { StudentApplicationCorrectionUnavailableError } from "../../../application/identity/student";
 import { UniqueEntityId } from "../../../domain/shared/unique-entity-id";
 import { ApprovalStatus, UserStatus, UserRole } from "../../../domain/identity/enums";
 import type { PrismaClient } from "../../../generated/prisma/client";

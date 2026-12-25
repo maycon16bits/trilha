@@ -1,6 +1,6 @@
 import { Service } from "typedi";
 import { UserRole } from "../../../domain/identity/enums";
-import { type CreateInvitationInput, InvitationIssuer } from "../Invitations/invitation-issuer";
+import { type CreateInvitationInput, InvitationIssuer } from "../invitations/invitation-issuer";
 
 @Service()
 export class CreateTeacherInvitationUseCase {

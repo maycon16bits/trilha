@@ -9,7 +9,7 @@ import {
   ReissueTeacherInvitationUseCase,
   RevokeTeacherInvitationUseCase,
   ViewTeacherInvitationUseCase,
-} from "../../application/identity/Teacher";
+} from "../../application/identity/teacher";
 import { UserRole } from "../../domain/identity/enums";
 import { AcceptTeacherInvitationDto } from "../dtos/accept-teacher-invitation.dto";
 import { CreateInvitationDto } from "../dtos/create-invitation.dto";

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { InvitationIssuer } from "../application/identity/Invitations/invitation-issuer";
+import { InvitationIssuer } from "../application/identity/invitations/invitation-issuer";
 import { Invitation } from "../domain/identity/entities/invitation.entity";
 import { StaffProfile, User } from "../domain/identity/entities";
 import { UserRole } from "../domain/identity/enums";

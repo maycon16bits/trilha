@@ -1,4 +1,4 @@
-import { ViewStudentApplicationUseCase } from "../../application/identity/Student";
+import { ViewStudentApplicationUseCase } from "../../application/identity/student";
 import { randomBytes, randomUUID } from "node:crypto";
 import request from "supertest";
 import { createStudentApplicationsTestApp } from "../../test/create-student-applications-test-app";

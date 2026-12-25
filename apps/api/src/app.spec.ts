@@ -1,7 +1,7 @@
 import { getFromContainer } from "routing-controllers";
 import request from "supertest";
 import { createApp } from "./app";
-import { AuthenticateUserUseCase } from "./application/identity/Auth/authenticate-user.use-case";
+import { AuthenticateUserUseCase } from "./application/identity/auth/authenticate-user.use-case";
 import { AuthController } from "./http/controllers/auth.controller";
 
 describe("GET /health", () => {

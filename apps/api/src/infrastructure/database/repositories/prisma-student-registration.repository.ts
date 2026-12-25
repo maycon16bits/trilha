@@ -1,6 +1,6 @@
 import { Inject, Service } from "typedi";
 import { PRISMA } from "../tokens";
-import type { StudentRegistrationRepository } from "../../../application/identity/Student/accept-student-invitation.use-case";
+import type { StudentRegistrationRepository } from "../../../application/identity/student/accept-student-invitation.use-case";
 import type { Invitation } from "../../../domain/identity/entities/invitation.entity";
 import type { Student } from "../../../domain/identity/entities/student.entity";
 import type { User } from "../../../domain/identity/entities/user.entity";

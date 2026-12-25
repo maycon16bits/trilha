@@ -5,7 +5,7 @@ import {
   RequestStudentApplicationCorrectionUseCase,
   SubmitStudentApplicationCorrectionUseCase,
   ViewStudentApplicationCorrectionUseCase,
-} from "../../application/identity/Student";
+} from "../../application/identity/student";
 import { Student } from "../../domain/identity/entities/student.entity";
 import { User } from "../../domain/identity/entities/user.entity";
 import { ApprovalStatus, EducationLevel, SchoolSituation, UserRole } from "../../domain/identity/enums";

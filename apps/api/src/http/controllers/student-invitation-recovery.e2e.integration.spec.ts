@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import request from "supertest";
 import { createApp } from "../../app";
-import { InvitationIssuer } from "../../application/identity/Invitations/invitation-issuer";
+import { InvitationIssuer } from "../../application/identity/invitations/invitation-issuer";
 import {
   CreateStudentInvitationUseCase,
   AcceptStudentInvitationUseCase,
@@ -9,7 +9,7 @@ import {
   ViewStudentInvitationUseCase,
   ReissueStudentInvitationUseCase,
   RevokeStudentInvitationUseCase,
-} from "../../application/identity/Student";
+} from "../../application/identity/student";
 import { Invitation, User } from "../../domain/identity/entities";
 import { UserRole } from "../../domain/identity/enums";
 import { Email, Phone } from "../../domain/identity/value-objects";

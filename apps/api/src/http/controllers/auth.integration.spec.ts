@@ -2,7 +2,7 @@ import { AuthController } from "./auth.controller";
 import { createHmac, randomBytes } from "node:crypto";
 import request from "supertest";
 import { createApp } from "../../app";
-import { AuthenticateUserUseCase } from "../../application/identity/Auth/authenticate-user.use-case";
+import { AuthenticateUserUseCase } from "../../application/identity/auth/authenticate-user.use-case";
 import { User } from "../../domain/identity/entities/user.entity";
 import { UserRole } from "../../domain/identity/enums";
 import { createPrismaClient } from "../../infrastructure/database/prisma";

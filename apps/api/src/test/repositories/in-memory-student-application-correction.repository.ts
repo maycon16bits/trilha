@@ -9,7 +9,7 @@ import type {
   StudentApplicationCorrectionWriter,
   StudentApplicationCorrectionRequest,
   StudentApplicationCorrectionRequestRepository,
-} from "../../application/identity/Student";
+} from "../../application/identity/student";
 import { ApprovalStatus, UserStatus, UserRole } from "../../domain/identity/enums";
 import type { InMemoryUserRepository } from "./in-memory-user.repository";
 import type { InMemoryStudentRepository } from "./in-memory-student.repository";

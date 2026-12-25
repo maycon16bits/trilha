@@ -1,6 +1,6 @@
 import { CurrentUser, Get, Header, JsonController } from "routing-controllers";
 import { Service } from "typedi";
-import { ViewMyTeacherProfileUseCase } from "../../application/identity/Teacher";
+import { ViewMyTeacherProfileUseCase } from "../../application/identity/teacher";
 import { UserRole } from "../../domain/identity/enums";
 import { Authenticated, type AuthenticatedUser } from "../middleware/authentication.middleware";
 

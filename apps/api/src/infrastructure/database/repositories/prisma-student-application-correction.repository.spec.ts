@@ -1,7 +1,7 @@
 import type {
   CompleteStudentApplicationCorrection,
   StudentApplicationCorrectionRequest,
-} from "../../../application/identity/Student";
+} from "../../../application/identity/student";
 import { Student } from "../../../domain/identity/entities/student.entity";
 import { ApprovalStatus, EducationLevel, SchoolSituation } from "../../../domain/identity/enums";
 import { UniqueEntityId } from "../../../domain/shared/unique-entity-id";

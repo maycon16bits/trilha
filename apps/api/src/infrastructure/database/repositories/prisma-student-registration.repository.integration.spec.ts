@@ -1,4 +1,4 @@
-import { AcceptStudentInvitationUseCase } from "../../../application/identity/Student";
+import { AcceptStudentInvitationUseCase } from "../../../application/identity/student";
 import { Invitation } from "../../../domain/identity/entities/invitation.entity";
 import { User } from "../../../domain/identity/entities/user.entity";
 import { ApprovalStatus, EducationLevel, SchoolSituation, UserRole } from "../../../domain/identity/enums";

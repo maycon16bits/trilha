@@ -2,7 +2,7 @@ import { StaffProfile, User } from "../../../domain/identity/entities";
 import { UserRole } from "../../../domain/identity/enums";
 import { InMemoryInvitationRepository } from "../../../test/repositories/in-memory-invitation.repository";
 import { InMemoryUserRepository } from "../../../test/repositories/in-memory-user.repository";
-import { InvitationIssuer } from "../Invitations/invitation-issuer";
+import { InvitationIssuer } from "../invitations/invitation-issuer";
 import { CreateStudentInvitationUseCase } from "./create-student-invitation.use-case";
 
 const NOW = new Date("2026-12-07T12:00:00.000Z");

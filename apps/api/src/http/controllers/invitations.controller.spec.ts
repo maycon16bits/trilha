@@ -5,7 +5,7 @@ import {
   ViewStudentInvitationUseCase,
   ReissueStudentInvitationUseCase,
   RevokeStudentInvitationUseCase,
-} from "../../application/identity/Student";
+} from "../../application/identity/student";
 import { InvitationsController } from "./invitations.controller";
 import { randomBytes } from "node:crypto";
 import request from "supertest";

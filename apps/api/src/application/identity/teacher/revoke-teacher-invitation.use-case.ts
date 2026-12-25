@@ -2,7 +2,7 @@ import { Inject, Service } from "typedi";
 import { INVITATION_REPOSITORY, USER_REPOSITORY } from "../../tokens";
 import { InvitationStatus, UserRole } from "../../../domain/identity/enums";
 import type { InvitationRepository, UserRepository } from "../../../domain/identity/repositories";
-import { findInvitation, type InvitationAccessInput } from "../Invitations/invitation-access";
+import { findInvitation, type InvitationAccessInput } from "../invitations/invitation-access";
 
 @Service()
 export class RevokeTeacherInvitationUseCase {

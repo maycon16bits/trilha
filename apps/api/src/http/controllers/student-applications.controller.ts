@@ -12,7 +12,7 @@ import {
   ViewStudentApplicationUseCase,
   ViewStudentApplicationCorrectionUseCase,
   SubmitStudentApplicationCorrectionUseCase,
-} from "../../application/identity/Student";
+} from "../../application/identity/student";
 import { BadRequestError } from "../../domain/errors/bad-request.error";
 import { UserRole } from "../../domain/identity/enums";
 import type { RejectStudentApplicationDto } from "../dtos/reject-student-application.dto";

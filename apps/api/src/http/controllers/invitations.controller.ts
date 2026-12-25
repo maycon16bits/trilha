@@ -7,7 +7,7 @@ import {
   ViewStudentInvitationUseCase,
   ReissueStudentInvitationUseCase,
   RevokeStudentInvitationUseCase,
-} from "../../application/identity/Student";
+} from "../../application/identity/student";
 import { UserRole } from "../../domain/identity/enums";
 import { Authenticated, type AuthenticatedUser } from "../middleware/authentication.middleware";
 import { AcceptStudentInvitationDto } from "../dtos/accept-student-invitation.dto";

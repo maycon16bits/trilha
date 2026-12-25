@@ -9,7 +9,7 @@ import {
   ViewMyStudentApplicationUseCase,
   ViewStudentApplicationCorrectionUseCase,
   ViewStudentApplicationUseCase,
-} from "../application/identity/Student";
+} from "../application/identity/student";
 import { StudentApplicationsController } from "../http/controllers/student-applications.controller";
 import type { AccessTokenVerifier } from "../http/middleware/authentication.middleware";
 
