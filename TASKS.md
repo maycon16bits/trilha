@@ -1,6 +1,6 @@
 # Trilha — Guia de tarefas do MVP
 
-**E1 concluída. Entrega atual — [E2 · Entrada do professor](#e2).** As tarefas **04B**, **05B** e **06B** aguardam validação. As interfaces correspondentes são **04F**, **05F** e **06F**.
+**E1 concluída. Entrega atual — [E2 · Entrada do professor](#e2).** As tarefas **04B**, **04F**, **05B**, **05F**, **06B** e **06F** aguardam validação.
 
 Este guia acompanha as tarefas do projeto. As regras de negócio ficam em [SPEC.md](./SPEC.md), as convenções em [AGENTS.md](./AGENTS.md) e os contratos da API em [OpenAPI](./docs/openapi.yaml).
 
@@ -9,7 +9,7 @@ Este guia acompanha as tarefas do projeto. As regras de negócio ficam em [SPEC.
 | Entrega | Pares | Dependências | Situação |
 | --- | --- | --- | --- |
 | [E1 · Candidaturas e convites](#e1) | 01–03 | Base existente | Concluída |
-| [E2 · Entrada do professor](#e2) | 04–06 | Login e convites existentes | Próxima |
+| [E2 · Entrada do professor](#e2) | 04–06 | Login e convites existentes | Aguardando validação |
 | [E3 · Organização acadêmica](#e3) | 07–12 | E1, E2 | Pendente |
 | [E4 · Criação e publicação de exercícios](#e4) | 13–17 | E3 | Pendente |
 | [E5 · Resolução de listas](#e5) | 18–21 | E4 | Pendente |
@@ -104,6 +104,7 @@ No aceite docente, o professor informa nome e senha. A API obtém os contatos do
   - **O que fazer** — Adicionar à área da coordenação uma lista de convites docentes e um formulário com e-mail e telefone. Exibir situação e ações disponíveis nos detalhes.
   - **Por quê** — Permitir que a coordenação acompanhe a entrada da equipe sem misturá-la à fila de alunos.
   - **Entregável** — A coordenação cria, copia e cancela um convite. O painel reflete a mudança e oferece reemissão quando permitida pela API.
+  - **Situação** — Painel implementado em `/convites-docentes`, aguardando validação. O link abre o cadastro da 05F.
 
 ### 05 · Cadastro do professor
 
@@ -117,6 +118,7 @@ No aceite docente, o professor informa nome e senha. A API obtém os contatos do
   - **O que fazer** — Exibir e-mail e telefone bloqueados, solicitar nome e senha, enviar apenas `token`, `name` e `password` e tratar convites indisponíveis.
   - **Por quê** — Permitir que o professor crie a conta com os contatos previamente cadastrados.
   - **Entregável** — O professor conclui o cadastro e chega ao login docente. Um convite expirado, revogado ou usado apresenta orientação para o próximo passo.
+  - **Situação** — Cadastro implementado em `/convite/professor` com consulta dos contatos e redirecionamento para `/?area=professor`. Aguardando validação.
 
 ### 06 · Acesso do professor
 
@@ -130,6 +132,7 @@ No aceite docente, o professor informa nome e senha. A API obtém os contatos do
   - **O que fazer** — Incluir a opção Professor no login, tratar a sessão `TEACHER` e direcionar à página inicial docente.
   - **Por quê** — Dar ao professor um caminho de entrada independente da candidatura de aluno.
   - **Entregável** — O professor entra, vê sua identificação e sai. A sessão expirada volta ao login e os outros perfis mantêm seus destinos.
+  - **Situação** — Login, página `/professor`, consulta de `GET /teachers/me` e saída implementados. Aguardando validação. A listagem de turmas depende das tarefas 11B e 11F.
 
 <a id="e3"></a>
 
@@ -156,12 +159,12 @@ O plano separa aprovação e matrícula. Confirmar D13 antes do par 10.
 ### 08 · Criação de turmas
 
 - [ ] **[BE] Criar e consultar turmas** · `08B` · Média
-  - **O que fazer** — Registrar nome e ano letivo e consultar por ano e estado.
-  - **Por quê** — Separar as turmas de cada período.
-  - **Entregável** — Turma criada aparece ativa no ano selecionado.
+  - **O que fazer** — Criar a turma noturna do ano letivo e consultar a turma atual e o histórico (RN-27).
+  - **Por quê** — Manter uma única grade por ano letivo.
+  - **Entregável** — A turma nasce ativa. A API recusa outra turma para o mesmo ano, inclusive se a anterior estiver encerrada.
 
 - [ ] **[FE] Organizar turmas por ano** · `08F` · Fácil
-  - **O que fazer** — Adicionar navegação acadêmica, cadastro e lista por ano.
+  - **O que fazer** — Exibir uma turma noturna por ano, com busca por ano ou disciplina e sem filtros adicionais. Solicitar apenas o ano no cadastro.
   - **Por quê** — Localizar a turma antes de configurar vínculos.
   - **Entregável** — Turma criada abre sua página de detalhes.
 
@@ -170,7 +173,7 @@ O plano separa aprovação e matrícula. Confirmar D13 antes do par 10.
 - [ ] **[BE] Atribuir disciplina e professor** · `09B` · Média
   - **O que fazer** — Listar docentes ativos e associar cada disciplina da turma ao professor responsável.
   - **Por quê** — Definir o alcance das permissões docentes.
-  - **Entregável** — Mesmo professor atua em várias turmas e duplicidade é recusada.
+  - **Entregável** — Um professor pode lecionar várias disciplinas. A mesma disciplina não se repete na grade anual.
 
 - [ ] **[FE] Montar grade da turma** · `09F` · Média
   - **O que fazer** — Selecionar disciplina e professor por vínculo.
