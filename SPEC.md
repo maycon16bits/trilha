@@ -1,8 +1,9 @@
 # SPEC — Plataforma de estudo e acompanhamento (curso pré-ENEM)
 
-Versão 1.4 — 24/12/2026. Fonte da verdade dos requisitos. Se o código divergir deste arquivo, um dos dois está errado: atualize aqui antes de mudar o comportamento.
+Versão 1.5 — 25/12/2026. Fonte da verdade dos requisitos. Se o código divergir deste arquivo, um dos dois está errado: atualize aqui antes de mudar o comportamento.
 
 **Histórico**
+- 1.5 (25/12/2026) — Uma única turma noturna por ano letivo, com as disciplinas reunidas na grade anual (RN-27).
 - 1.4 (24/12/2026) — Cadastro docente por convite com nome e senha, contatos definidos pela coordenação e ativação imediata da conta (D18 e D22).
 - 1.3 (27/11/2026): contato de emergência obrigatório para todo aluno (substitui o `Guardian`; pode ou não ser o responsável); só a coordenação justifica falta, e o professor vê a justificativa e corrige lançamentos errados; enunciado do exercício em blocos ordenados (mínimo 3, o último é o enunciado); consentimento do responsável do menor passa a ser automático até a D24; esclarecido que a conta nasce no envio do formulário do convite; D14 e D15 decididas (política de senha e scrypt).
 - 1.2 (22/11/2026): entrada de usuários por **convite exclusivo** (sem cadastro público); sem confirmação de e-mail (o e-mail só serve para login); aprovação do aluno pela coordenação mantida; professor entra por convite do tipo `TEACHER`; nova tabela `invitations`; `users.status` reduzido a `ACTIVE` e `INACTIVE`.
@@ -82,9 +83,9 @@ Professor e coordenação compartilham o mesmo tipo de perfil (`staff_profiles`)
 
 ### 4.3 Ano letivo
 1. A coordenação mantém um **catálogo de disciplinas** (livre, sem lista fixa).
-2. Cria a turma (ex.: "2027"), escolhe as disciplinas dela e o professor de cada uma.
+2. Cria a turma noturna do ano letivo, escolhe as disciplinas da grade e atribui um professor a cada uma.
 3. Matricula os alunos.
-4. Ao fim do ano, **encerra a turma**: ela vira somente leitura e o histórico fica guardado. Em 2027 criam-se turmas novas e novas matrículas. O banco de exercícios continua o mesmo.
+4. Ao fim do ano, **encerra a turma**: ela vira somente leitura e o histórico fica guardado. No ano seguinte, a coordenação cria uma nova turma e novas matrículas. O banco de exercícios continua o mesmo.
 
 ### 4.4 Exercícios
 O professor cadastra o exercício, que pertence à disciplina (catálogo), não à turma. O enunciado é montado em blocos ordenados (RN-26). O aluno responde pela lista da aula ou pelo banco com filtros. Após responder, vê a correção. Pode refazer ou resetar suas respostas.
@@ -107,10 +108,10 @@ O aluno entrega o papel ao professor de redação. O professor fotografa, sobe n
 
 **Acadêmico**
 - RF-07 CRUD de disciplinas (nome e flag `permite_redacao`).
-- RF-08 Criar turma (nome, ano letivo), escolher disciplinas e definir professor de cada.
+- RF-08 Criar a turma noturna do ano letivo, escolher disciplinas e definir o professor de cada uma.
 - RF-09 Matricular e desmatricular alunos aprovados.
 - RF-10 Encerrar turma.
-- RF-11 Um professor pode lecionar várias disciplinas e turmas.
+- RF-11 Um professor pode lecionar várias disciplinas na mesma turma e atuar em diferentes anos letivos.
 
 **Exercícios**
 - RF-12 Cadastro de exercício: disciplina, assunto, enunciado em blocos ordenados (RN-26; o professor pode incluir imagens), alternativas (uma correta), origem (`ENEM`, `OTHER_EXAM`, `AUTHORED`), ano da prova e fonte (opcionais).
@@ -170,6 +171,7 @@ O aluno entrega o papel ao professor de redação. O professor fotografa, sobe n
 - RN-24 **Contato de emergência:** todo aluno tem exatamente um, com nome, parentesco e telefone obrigatórios, e a indicação de se é o responsável pelo aluno. Professor e coordenação não têm. O banco não impede aluno sem contato: é regra do caso de uso (o aluno e o contato são criados juntos), coberta por teste.
 - RN-25 **Justificar falta** só a coordenação. O professor da turma vê a justificativa, mas não a cria nem a edita. O professor pode corrigir um lançamento errado de chamada (presente ↔ falta) das suas turmas; ao corrigir uma falta já justificada para presente, a justificativa é descartada e o fato é registrado em `audit_logs` (D26).
 - RN-26 **Enunciado em blocos:** o enunciado do exercício é uma lista ordenada de blocos, com no mínimo 3: título da questão, conteúdo (texto, imagem etc.) e enunciado. O enunciado é sempre o **último** bloco e é obrigatório. Os tipos de bloco e o que mais é obrigatório: D25.
+- RN-27 O pré-universitário tem uma única turma por ano letivo, sempre no período noturno. Todas as disciplinas oferecidas no ano pertencem à grade dessa turma. Encerrar a turma preserva o vínculo com o ano e impede criar outra para o mesmo ano.
 
 ## 7. Modelo de dados
 

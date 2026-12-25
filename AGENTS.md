@@ -94,6 +94,7 @@ Regras:
 - Aluno só acessa com conta `ACTIVE` e aprovação `APPROVED`; aluno pendente ou rejeitado só vê a tela de estado. A aprovação é conferida no banco a cada requisição, não no token. Aluno só vê os próprios dados; professor só vê as turmas que leciona; turma encerrada é somente leitura.
 - E-mail e telefone de um convite nunca vêm do corpo da requisição de aceite; o link do convite é segredo (não vai para log; consumir por `POST`).
 - Só a coordenação justifica falta; o professor vê a justificativa e pode corrigir um lançamento errado de chamada (RN-25).
+- Existe uma única turma por ano letivo, sempre noturna. As disciplinas do ano compõem a grade dessa turma (RN-27).
 - Disciplinas e turmas são criadas pela coordenação. Nunca fixar nomes de disciplinas no código.
 - Fotos de redação e materiais são privados (URL assinada e temporária).
 - Tokens de uso único: validação por hash, com expiração. Convites também têm cópia cifrada para recuperação autorizada enquanto abertos (RN-20); recuperação de senha guarda somente o hash.
