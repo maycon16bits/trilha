@@ -104,7 +104,7 @@ Os três pares desta entrega estão concluídos. No aceite docente, o professor 
   - **O que fazer** — Adicionar à área da coordenação uma lista de convites docentes e um formulário com e-mail e telefone. Exibir situação e ações disponíveis nos detalhes.
   - **Por quê** — Permitir que a coordenação acompanhe a entrada da equipe sem misturá-la à fila de alunos.
   - **Entregável** — A coordenação cria, copia e cancela um convite. O painel reflete a mudança e oferece reemissão quando permitida pela API.
-  - **Situação** — Painel implementado em `/convites-docentes`. O link abre o cadastro da 05F.
+  - **Situação** — Painel implementado em `/teacher-invitations`. O link abre o cadastro da 05F.
 
 ### 05 · Cadastro do professor
 
@@ -118,7 +118,7 @@ Os três pares desta entrega estão concluídos. No aceite docente, o professor 
   - **O que fazer** — Exibir e-mail e telefone bloqueados, solicitar nome e senha, enviar apenas `token`, `name` e `password` e tratar convites indisponíveis.
   - **Por quê** — Permitir que o professor crie a conta com os contatos previamente cadastrados.
   - **Entregável** — O professor conclui o cadastro e chega ao login docente. Um convite expirado, revogado ou usado apresenta orientação para o próximo passo.
-  - **Situação** — Cadastro implementado em `/convite/professor` com consulta dos contatos e redirecionamento para `/?area=professor`.
+  - **Situação** — Cadastro implementado em `/invitation/teacher` com consulta dos contatos e redirecionamento para `/?area=teacher`.
 
 ### 06 · Acesso do professor
 
@@ -132,7 +132,7 @@ Os três pares desta entrega estão concluídos. No aceite docente, o professor 
   - **O que fazer** — Incluir a opção Professor no login, tratar a sessão `TEACHER` e direcionar à página inicial docente.
   - **Por quê** — Dar ao professor um caminho de entrada independente da candidatura de aluno.
   - **Entregável** — O professor entra, vê sua identificação e sai. A sessão expirada volta ao login e os outros perfis mantêm seus destinos.
-  - **Situação** — Login, página `/professor`, consulta de `GET /teachers/me` e saída implementados. A listagem de turmas depende das tarefas 11B e 11F.
+  - **Situação** — Login, página `/teacher`, consulta de `GET /teachers/me` e saída implementados. A listagem de turmas depende das tarefas 11B e 11F.
 
 <a id="e3"></a>
 

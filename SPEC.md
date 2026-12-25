@@ -1,8 +1,9 @@
 # SPEC — Plataforma de estudo e acompanhamento (curso pré-ENEM)
 
-Versão 1.5 — 25/12/2026. Fonte da verdade dos requisitos. Se o código divergir deste arquivo, um dos dois está errado: atualize aqui antes de mudar o comportamento.
+Versão 1.6 — 25/12/2026. Fonte da verdade dos requisitos. Se o código divergir deste arquivo, um dos dois está errado: atualize aqui antes de mudar o comportamento.
 
 **Histórico**
+- 1.6 (25/12/2026) — Padronização dos nomes técnicos em inglês e compatibilidade com os links anteriores do portal.
 - 1.5 (25/12/2026) — Uma única turma noturna por ano letivo, com as disciplinas reunidas na grade anual (RN-27).
 - 1.4 (24/12/2026) — Cadastro docente por convite com nome e senha, contatos definidos pela coordenação e ativação imediata da conta (D18 e D22).
 - 1.3 (27/11/2026): contato de emergência obrigatório para todo aluno (substitui o `Guardian`; pode ou não ser o responsável); só a coordenação justifica falta, e o professor vê a justificativa e corrige lançamentos errados; enunciado do exercício em blocos ordenados (mínimo 3, o último é o enunciado); consentimento do responsável do menor passa a ser automático até a D24; esclarecido que a conta nasce no envio do formulário do convite; D14 e D15 decididas (política de senha e scrypt).
@@ -23,7 +24,7 @@ Princípios: começar simples (um backend, um PostgreSQL, sem microsserviços), 
 
 ## 2. Glossário (domínio → código)
 
-Documentação em português; código em inglês.
+Os nomes técnicos são em inglês. Diretórios, arquivos, rotas e classes CSS seguem `kebab-case`, classes e componentes seguem `PascalCase` e funções e variáveis seguem `camelCase`. As convenções específicas do framework e do banco continuam válidas. A interface e a documentação permanecem em português.
 
 | Domínio | Código |
 |---|---|
@@ -44,6 +45,7 @@ Documentação em português; código em inglês.
 | Material | `Material` |
 | Redação / Comentário de trecho | `Essay` / `EssayAnnotation` |
 | Convite exclusivo para criar conta | `Invitation` |
+| Candidatura do aluno | `StudentApplication` |
 | Token de uso único (recuperação de senha) | `AuthToken` |
 | Gestor / administrador | é a **Coordenação**: papel `COORDINATOR` |
 

@@ -79,7 +79,9 @@ Regras:
 
 ## Convenções
 
-- Código e nomes de identificadores em inglês; documentação e comentários de negócio em português. Glossário no `SPEC.md`.
+- Nomes técnicos em inglês em todo o projeto, conforme o glossário do `SPEC.md`. Textos da interface, documentação e comentários de negócio em português.
+- Diretórios, arquivos, segmentos de rota e classes CSS em `kebab-case`, como `teacher-invitations/teacher-invitations.tsx`. Respeitar nomes reservados do framework, como `page.tsx` e o prefixo privado de `_coordinator`, e sufixos como `.use-case.spec.ts`.
+- Classes, componentes React, tipos e interfaces em `PascalCase`. Funções, métodos, variáveis e propriedades em `camelCase`. Constantes globais e valores de enum em `UPPER_SNAKE_CASE`.
 - Prisma: modelos em PascalCase singular, tabelas e colunas em `snake_case` via `@@map` e `@map`.
 - IDs em UUID. Datas de calendário (chamada, nascimento) como `DATE`, sem fuso; fuso de referência America/Recife.
 - Nunca editar uma migration já aplicada: criar outra.

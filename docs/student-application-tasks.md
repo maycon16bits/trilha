@@ -82,7 +82,7 @@ Em **Candidaturas → Convite enviado → Ver detalhes**, permitir consultar os 
 **Como implementar**
 
 - Usar `invitationId` para consultar os detalhes no servidor do Next.js ao abrir a barra lateral. Manter os filtros, a paginação e a posição da lista.
-- Exibir e-mail, telefone, status, data de criação e prazo. Reutilizar o formato `/convite#token=...` e a ação **Copiar link** da criação. Atualizar o aviso atual de exibição única.
+- Exibir e-mail, telefone, status, data de criação e prazo. Reutilizar o formato `/invitation#token=...` e a ação **Copiar link** da criação. Atualizar o aviso atual de exibição única.
 - Tratar carregamento, falha de consulta e falha da área de transferência. Se o convite tiver sido usado, revogado ou expirado desde a listagem, atualizar o estado exibido e ocultar a cópia.
 - Para convites antigos irrecuperáveis, exibir **Reemitir convite** com confirmação de que o link anterior perderá a validade.
 
@@ -100,7 +100,7 @@ Concluir a solicitação dentro do painel da coordenação. O aluno verá a pend
 
 **Como implementar**
 
-- Adaptar a ação do servidor em `apps/web/app/candidaturas/actions.ts` e o tipo `DecisionResult` para aceitar a resposta da tarefa 4 sem exigir token.
+- Adaptar a ação do servidor em `apps/web/app/student-applications/actions.ts` e o tipo `DecisionResult` para aceitar a resposta da tarefa 4 sem exigir token.
 - Remover de `decision-drawer.tsx` a montagem da mensagem, o endereço de correção e os botões de cópia. Manter a seleção dos campos e o motivo obrigatório.
 - Exibir a confirmação do registro e o prazo. Ao fechar, atualizar a listagem mantendo a busca, o filtro e a página quando ainda existir.
 - Preservar os dados preenchidos em caso de erro de validação. Se outro coordenador já tiver avaliado a candidatura, informar o conflito e atualizar o painel.
