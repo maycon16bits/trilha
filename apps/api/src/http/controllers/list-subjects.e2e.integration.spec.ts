@@ -1,0 +1,35 @@
+import { createSubjectsTestApp } from "../../test/create-subjects-test-app";
+import { linkSubject } from "../../test/subject-links";
+
+describe("GET /subjects (Prisma)", () => {
+  const f = createSubjectsTestApp();
+
+  it("returns an empty catalog and rejects repeated search parameters", async () => {
+    await f.get().expect(200, { items: [] });
+    await f.get().query({ search: ["a", "b"] }).expect(400);
+  });
+
+  it("returns the catalog in alphabetical order with usage across school years", async () => {
+    const writing = await f.seed("Redação", true);
+    const math = await f.seed();
+    const physics = await f.seed("Física");
+    await linkSubject(f.prisma, math.id, "active class");
+    await linkSubject(f.prisma, math.id, "closed class");
+    await linkSubject(f.prisma, physics.id, "topic");
+    const { body } = await f.get().expect(200).expect("Cache-Control", "no-store");
+    expect(body.items).toEqual([
+      expect.objectContaining({ subjectId: physics.id, name: "Física", classGroupsCount: 0, canDelete: false }),
+      expect.objectContaining({ subjectId: math.id, name: "Matemática", classGroupsCount: 2, canDelete: false }),
+      {
+        subjectId: writing.id,
+        name: "Redação",
+        allowsEssay: true,
+        isActive: true,
+        classGroupsCount: 0,
+        canDelete: true,
+      },
+    ]);
+    const filtered = await f.get().query({ search: " DACAO " }).expect(200);
+    expect(filtered.body.items).toEqual([body.items[2]]);
+  });
+});
