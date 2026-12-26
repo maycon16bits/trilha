@@ -1,5 +1,6 @@
 export * from "./accept-teacher-invitation.use-case";
 export * from "./create-teacher-invitation.use-case";
+export * from "./list-active-teachers.use-case";
 export * from "./list-teacher-invitations.use-case";
 export * from "./view-teacher-invitation.use-case";
 export * from "./reissue-teacher-invitation.use-case";

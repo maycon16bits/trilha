@@ -3,6 +3,7 @@ import { User } from "../../domain/identity/entities/user.entity";
 import { UserRole, UserStatus } from "../../domain/identity/enums";
 import { Email } from "../../domain/identity/value-objects";
 import { UniqueEntityId } from "../../domain/shared/unique-entity-id";
+import { classSubjectFixture } from "../class-subject-fixture";
 import { InMemoryUserRepository } from "./in-memory-user.repository";
 
 const now = new Date("2026-12-06T19:00:00Z");
@@ -16,6 +17,16 @@ function makeUser(email = `${randomUUID()}@example.com`) {
 }
 
 describe("InMemoryUserRepository", () => {
+  it("lists only active teachers with staff profiles and exposes only ID and name", async () => {
+    const f = await classSubjectFixture();
+    const teacher = await f.account("Ana");
+    await f.account("Sem perfil", { withProfile: false });
+    await f.account("Inativo", { active: false });
+    await f.account("Coordenação", { role: UserRole.COORDINATOR });
+    await f.account("Aluno", { role: UserRole.STUDENT });
+    expect(await f.users.findActiveTeachers()).toEqual([{ id: teacher.id.toString(), name: teacher.name }]);
+  });
+
   let repository: InMemoryUserRepository;
 
   beforeEach(() => {
