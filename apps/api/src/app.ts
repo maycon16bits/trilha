@@ -5,7 +5,10 @@ import { useContainer, useExpressServer, type RoutingControllersOptions } from "
 import { Container, ContainerInstance, type ServiceOptions } from "typedi";
 import { PRISMA, type QueryClient } from "./infrastructure/database/tokens";
 import { AuthController } from "./http/controllers/auth.controller";
+import { ClassGroupsController } from "./http/controllers/class-groups.controller";
+import { ClassSubjectsController } from "./http/controllers/class-subjects.controller";
 import { StudentApplicationsController } from "./http/controllers/student-applications.controller";
+import { SubjectsController } from "./http/controllers/subjects.controller";
 import { HealthController } from "./http/controllers/health.controller";
 import { InvitationsController } from "./http/controllers/invitations.controller";
 import { TeacherInvitationsController } from "./http/controllers/teacher-invitations.controller";
@@ -40,6 +43,9 @@ export function createApp({
     TeacherInvitationsController,
     TeachersController,
     StudentApplicationsController,
+    SubjectsController,
+    ClassGroupsController,
+    ClassSubjectsController,
     AuthController,
   ],
 }: AppDependencies) {

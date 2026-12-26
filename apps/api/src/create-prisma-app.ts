@@ -1,6 +1,9 @@
 import type { ContainerInstance } from "typedi";
 import {
   ACCESS_TOKEN_SIGNER,
+  CLASS_GROUP_REPOSITORY,
+  CLASS_SUBJECT_REPOSITORY,
+  CLASS_SUBJECT_TRANSACTION,
   CORRECTION_ACCESS,
   CRYPTO_SERVICE,
   INVITATION_REPOSITORY,
@@ -12,9 +15,14 @@ import {
   STUDENT_APPLICATION_VALIDITY,
   STUDENT_REGISTRATION_REPOSITORY,
   STUDENT_REPOSITORY,
+  SUBJECT_REPOSITORY,
   TEACHER_REGISTRATION_REPOSITORY,
   USER_REPOSITORY,
 } from "./application/tokens";
+import { PrismaClassGroupRepository } from "./infrastructure/database/repositories/academic/prisma-class-group.repository";
+import { PrismaClassSubjectRepository } from "./infrastructure/database/repositories/academic/prisma-class-subject.repository";
+import { PrismaClassSubjectTransaction } from "./infrastructure/database/repositories/academic/prisma-class-subject-transaction";
+import { PrismaSubjectRepository } from "./infrastructure/database/repositories/academic/prisma-subject.repository";
 import { PrismaStaffProfileRepository } from "./infrastructure/database/repositories/prisma-staff-profile.repository";
 import { PrismaInvitationRepository } from "./infrastructure/database/repositories/prisma-invitation.repository";
 import { PrismaStudentRegistrationRepository } from "./infrastructure/database/repositories/prisma-student-registration.repository";
@@ -42,6 +50,10 @@ export function createPrismaApp(
       { id: STUDENT_APPLICATION_VALIDITY, value: SEVEN_DAYS_IN_MS },
       { id: INVITATION_VALIDITY, value: SEVEN_DAYS_IN_MS },
       { id: USER_REPOSITORY, type: PrismaUserRepository },
+      { id: SUBJECT_REPOSITORY, type: PrismaSubjectRepository },
+      { id: CLASS_GROUP_REPOSITORY, type: PrismaClassGroupRepository },
+      { id: CLASS_SUBJECT_REPOSITORY, type: PrismaClassSubjectRepository },
+      { id: CLASS_SUBJECT_TRANSACTION, type: PrismaClassSubjectTransaction },
       { id: STUDENT_REPOSITORY, type: PrismaStudentRepository },
       { id: STAFF_PROFILE_REPOSITORY, type: PrismaStaffProfileRepository },
       { id: INVITATION_REPOSITORY, type: PrismaInvitationRepository },
