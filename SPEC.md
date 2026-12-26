@@ -1,8 +1,11 @@
 # SPEC — Plataforma de estudo e acompanhamento (curso pré-ENEM)
 
-Versão 1.6 — 25/12/2026. Fonte da verdade dos requisitos. Se o código divergir deste arquivo, um dos dois está errado: atualize aqui antes de mudar o comportamento.
+Versão 1.9 — 25/12/2026. Fonte da verdade dos requisitos. Se o código divergir deste arquivo, um dos dois está errado: atualize aqui antes de mudar o comportamento.
 
 **Histórico**
+- 1.9 (25/12/2026) — Consulta da grade, atribuição de disciplinas e troca do professor responsável (RN-29).
+- 1.8 (25/12/2026) — Cadastro de turma apenas pelo ano letivo, nome automático e consulta do histórico pela coordenação (RN-27).
+- 1.7 (25/12/2026) — Catálogo de disciplinas compartilhado entre anos, unicidade de nome e proteção de vínculos (RN-28).
 - 1.6 (25/12/2026) — Padronização dos nomes técnicos em inglês e compatibilidade com os links anteriores do portal.
 - 1.5 (25/12/2026) — Uma única turma noturna por ano letivo, com as disciplinas reunidas na grade anual (RN-27).
 - 1.4 (24/12/2026) — Cadastro docente por convite com nome e senha, contatos definidos pela coordenação e ativação imediata da conta (D18 e D22).
@@ -61,7 +64,7 @@ Os nomes técnicos são em inglês. Diretórios, arquivos, rotas e classes CSS s
 | Fazer chamada e corrigir lançamento errado (presente ↔ falta) | — | ✔ (suas turmas) | ✔ |
 | Justificar falta | — | — | ✔ |
 | Ver faltas e justificativas | ✔ (só as suas) | ✔ (suas turmas) | ✔ (todas) |
-| Corrigir redação | — | ✔ (disciplina com `permite_redacao`) | — |
+| Corrigir redação | — | ✔ (disciplina com `allowsEssay`) | — |
 | Ver desempenho da turma | — | ✔ (suas turmas) | ✔ (todas) |
 | Gerir disciplinas, turmas, matrículas | — | — | ✔ |
 | Aprovar alunos e cadastrar professores | — | — | ✔ |
@@ -85,7 +88,7 @@ Professor e coordenação compartilham o mesmo tipo de perfil (`staff_profiles`)
 
 ### 4.3 Ano letivo
 1. A coordenação mantém um **catálogo de disciplinas** (livre, sem lista fixa).
-2. Cria a turma noturna do ano letivo, escolhe as disciplinas da grade e atribui um professor a cada uma.
+2. Informa o ano letivo para criar a turma. O sistema gera o nome `Pré Universitário - Turma de {ano letivo}`. A coordenação escolhe depois as disciplinas da grade e atribui um professor a cada uma.
 3. Matricula os alunos.
 4. Ao fim do ano, **encerra a turma**: ela vira somente leitura e o histórico fica guardado. No ano seguinte, a coordenação cria uma nova turma e novas matrículas. O banco de exercícios continua o mesmo.
 
@@ -109,11 +112,11 @@ O aluno entrega o papel ao professor de redação. O professor fotografa, sobe n
 - RF-06 Coordenação pode inativar usuários. (Etapa: D16.)
 
 **Acadêmico**
-- RF-07 CRUD de disciplinas (nome e flag `permite_redacao`).
-- RF-08 Criar a turma noturna do ano letivo, escolher disciplinas e definir o professor de cada uma.
+- RF-07 A coordenação ativa cria, lista, edita e exclui disciplinas do catálogo (RN-28). Os campos editáveis são `name` e `allowsEssay`. A disciplina nasce ativa e a permissão de redação começa desabilitada, salvo indicação no cadastro. A listagem em ordem alfabética aceita busca parcial pelo nome e informa a quantidade de turmas de todos os anos e se a disciplina pode ser removida.
+- RF-08 A coordenação ativa cria uma turma com o ano letivo inteiro de quatro dígitos (1000 a 9999), consulta os detalhes e lista as turmas em ordem decrescente de ano. A busca aceita parte do ano ou do nome de uma disciplina, sem distinguir acentos e maiúsculas. As contagens incluem todas as disciplinas da turma e apenas matrículas ativas. A coordenação escolhe as disciplinas e define o professor de cada uma ao montar a grade.
 - RF-09 Matricular e desmatricular alunos aprovados.
 - RF-10 Encerrar turma.
-- RF-11 Um professor pode lecionar várias disciplinas na mesma turma e atuar em diferentes anos letivos.
+- RF-11 Um professor pode lecionar várias disciplinas na mesma turma e atuar em diferentes anos letivos. A coordenação ativa lista os docentes elegíveis, consulta a grade de qualquer ano e pode trocar o responsável na turma ativa. As listas de docentes e de disciplinas da turma seguem ordem alfabética.
 
 **Exercícios**
 - RF-12 Cadastro de exercício: disciplina, assunto, enunciado em blocos ordenados (RN-26; o professor pode incluir imagens), alternativas (uma correta), origem (`ENEM`, `OTHER_EXAM`, `AUTHORED`), ano da prova e fonte (opcionais).
@@ -139,7 +142,7 @@ O aluno entrega o papel ao professor de redação. O professor fotografa, sobe n
 - RF-26 Professor sobe PDFs e slides por disciplina da turma. Aluno baixa os da sua turma.
 
 **Redações**
-- RF-27 Professor da disciplina com `permite_redacao` sobe a foto da redação de um aluno da turma, informando o tema.
+- RF-27 Professor da disciplina com `allowsEssay` habilitado sobe a foto da redação de um aluno da turma, informando o tema.
 - RF-28 Marcar trechos da imagem e escrever comentários (competência opcional).
 - RF-29 Lançar nota das 5 competências e avaliação geral, e finalizar.
 - RF-30 Aluno vê o histórico: foto, comentários por trecho, notas por competência, nota final e avaliação geral.
@@ -173,7 +176,10 @@ O aluno entrega o papel ao professor de redação. O professor fotografa, sobe n
 - RN-24 **Contato de emergência:** todo aluno tem exatamente um, com nome, parentesco e telefone obrigatórios, e a indicação de se é o responsável pelo aluno. Professor e coordenação não têm. O banco não impede aluno sem contato: é regra do caso de uso (o aluno e o contato são criados juntos), coberta por teste.
 - RN-25 **Justificar falta** só a coordenação. O professor da turma vê a justificativa, mas não a cria nem a edita. O professor pode corrigir um lançamento errado de chamada (presente ↔ falta) das suas turmas; ao corrigir uma falta já justificada para presente, a justificativa é descartada e o fato é registrado em `audit_logs` (D26).
 - RN-26 **Enunciado em blocos:** o enunciado do exercício é uma lista ordenada de blocos, com no mínimo 3: título da questão, conteúdo (texto, imagem etc.) e enunciado. O enunciado é sempre o **último** bloco e é obrigatório. Os tipos de bloco e o que mais é obrigatório: D25.
-- RN-27 O pré-universitário tem uma única turma por ano letivo, sempre no período noturno. Todas as disciplinas oferecidas no ano pertencem à grade dessa turma. Encerrar a turma preserva o vínculo com o ano e impede criar outra para o mesmo ano.
+- RN-27 O pré-universitário tem uma única turma por ano letivo. O período noturno é comum ao curso e o cadastro dispensa campo de turno. A turma nasce `ACTIVE` com `closedAt` nulo. Todas as disciplinas oferecidas no ano pertencem à grade dessa turma. Criar outro ano mantém as turmas anteriores como estão. Encerrar a turma preserva o vínculo com o ano e impede reutilizá-lo. A indicação `isCurrentYear` compara o ano letivo com o ano do calendário em America/Recife, independentemente do status. Se esse ano não estiver cadastrado, nenhuma turma é indicada como atual.
+- RN-28 O catálogo é único para todos os anos. O nome tem de 1 a 100 caracteres após retirar espaços das extremidades. A busca e a unicidade ignoram acentuação e diferenças entre maiúsculas e minúsculas. A edição mantém o ID e os vínculos. A nova grafia aparece em todos os anos. A exclusão física só é permitida sem vínculos com turmas, assuntos ou exercícios, inclusive turmas encerradas e exercícios arquivados.
+
+- RN-29 Cada disciplina tem um único professor por turma. A coordenação ativa pode atribuir disciplinas ativas a turmas ativas. Para receber uma atribuição ou assumir outra disciplina, o professor deve ter conta `TEACHER` ativa e perfil em `staff_profiles`. A grade preserva e identifica professores posteriormente inativados. Trocar o responsável mantém o ID do vínculo, a turma, a disciplina, as listas e os materiais. Informar novamente o mesmo professor elegível devolve o vínculo sem nova gravação.
 
 ## 7. Modelo de dados
 
@@ -201,9 +207,9 @@ Nomes de tabela em inglês, `snake_case`; colunas em `snake_case` no banco e `ca
 - `auth_tokens`: user_id, type (hoje só `PASSWORD_RESET`, reservado para D16), token_hash, expires_at, used_at.
 
 **Acadêmico**
-- `subjects`: nome (único), allows_essay, is_active.
+- `subjects`: name (único também pela chave normalizada), allows_essay, is_active, created_at.
 - `topics`: subject_id, nome (único por disciplina).
-- `class_groups`: nome, school_year, status (`ACTIVE`, `CLOSED`), closed_at.
+- `class_groups`: name (gerado a partir do ano informado), school_year (único), status (`ACTIVE`, `CLOSED`), closed_at, created_at.
 - `class_subjects`: class_group_id, subject_id, teacher_id (→ `staff_profiles`). Único (turma, disciplina).
 - `enrollments`: student_id, class_group_id, status (`ACTIVE`, `WITHDRAWN`). Único (aluno, turma).
 
@@ -232,6 +238,7 @@ Nomes de tabela em inglês, `snake_case`; colunas em `snake_case` no banco e `ca
 | `attempts` | índice único parcial em `(student_id, question_id)` onde `is_first` | RN-06 |
 | `essays` | `CHECK`: notas em {0, 40, 80, 120, 160, 200} e `final_score` entre 0 e 1000 | RN-14 |
 | `invitations` | índice único parcial em `(email)` onde `used_at IS NULL AND revoked_at IS NULL` | RN-22 |
+| `subjects` | índice único por expressão `subjects_normalized_name_key` sobre `subject_name_key(name)` | RN-28 |
 
 ## 8. Requisitos não funcionais
 
@@ -260,6 +267,9 @@ Não há pasta de ADR: o projeto tem uma pessoa só, então as decisões ficam r
 | Entrada de usuários | convite exclusivo por e-mail e telefone; sem cadastro público; aluno passa por aprovação, professor não |
 | E-mail | só para login, sem confirmação |
 | Papel de gestão | mantido `COORDINATOR` (gestor = coordenação) |
+| Grade docente | Usar a restrição existente em `(class_group_id, subject_id)`. As alterações de uma mesma grade são serializadas em transação. A troca atualiza somente `teacher_id` no vínculo existente. A autoria dos materiais permanece registrada e a grade guarda apenas o responsável atual. |
+| Turma anual | O índice único `class_groups_school_year_key` reserva o ano inclusive para turmas encerradas. A API trata conflito de gravações concorrentes como `CLASS_GROUP_ALREADY_EXISTS` (409). Se houver duplicidades anteriores, resolver os vínculos antes de aplicar a migration. |
+| Catálogo de disciplinas | Preservar a grafia em `subjects.name`. A função SQL `subject_name_key` e a função de domínio `subjectNameKey` usam decomposição Unicode NFD, remoção dos diacríticos do bloco U+0300 a U+036F e minúsculas. O índice impede duplicatas concorrentes. Se já houver nomes equivalentes, é preciso resolver o conflito antes de aplicar a migration. |
 | Migration inicial | schema inteiro de uma vez; mudanças futuras viram novas migrations (D20) |
 | Comportamento do login para aluno não aprovado | o login funciona e o aluno só acessa a tela de estado da aprovação (D12) |
 

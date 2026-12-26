@@ -41,8 +41,9 @@ apps/api/
   src/
     domain/            # entidades, value objects, enums, erros de domínio, interfaces (ports)
       errors/          # erros base e tipados (sem conhecer HTTP)
-      identity/        # contexto atual; depois: academic/, questions/, attendance/, essays/, materials/
+      identity/        # contas, perfis, autenticação e convites
         value-objects/
+      academic/        # catálogo de disciplinas, turmas anuais e grade docente
     application/       # casos de uso (uma classe, um método execute). A criar na T1.6
     http/              # controllers, DTOs, middlewares (presentation)
       controllers/
@@ -96,8 +97,10 @@ Regras:
 - Aluno só acessa com conta `ACTIVE` e aprovação `APPROVED`; aluno pendente ou rejeitado só vê a tela de estado. A aprovação é conferida no banco a cada requisição, não no token. Aluno só vê os próprios dados; professor só vê as turmas que leciona; turma encerrada é somente leitura.
 - E-mail e telefone de um convite nunca vêm do corpo da requisição de aceite; o link do convite é segredo (não vai para log; consumir por `POST`).
 - Só a coordenação justifica falta; o professor vê a justificativa e pode corrigir um lançamento errado de chamada (RN-25).
-- Existe uma única turma por ano letivo, sempre noturna. As disciplinas do ano compõem a grade dessa turma (RN-27).
+- Existe uma única turma por ano letivo, inclusive após o encerramento (RN-27). O cadastro recebe somente `schoolYear` e gera `Pré Universitário - Turma de {ano letivo}`, sem campo de turno. O ano atual segue America/Recife e independe de a turma estar ativa. As disciplinas do ano compõem a grade dessa turma.
 - Disciplinas e turmas são criadas pela coordenação. Nunca fixar nomes de disciplinas no código.
+- O catálogo de disciplinas é compartilhado entre anos. Preservar o ID na edição e impedir a exclusão se houver turma, assunto ou exercício vinculado, mesmo em anos encerrados (RN-28). Manter a comparação de nomes do domínio alinhada à função SQL `subject_name_key`.
+- Uma disciplina aparece uma vez por turma. Só professores ativos com perfil de equipe recebem atribuições. A troca do responsável preserva o ID de `class_subjects`, os materiais e as listas. A grade exibe vínculos históricos mesmo após inativação do docente (RN-29).
 - Fotos de redação e materiais são privados (URL assinada e temporária).
 - Tokens de uso único: validação por hash, com expiração. Convites também têm cópia cifrada para recuperação autorizada enquanto abertos (RN-20); recuperação de senha guarda somente o hash.
 

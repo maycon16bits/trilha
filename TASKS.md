@@ -1,6 +1,6 @@
 # Trilha — Guia de tarefas do MVP
 
-**E1 e E2 concluídas. Próxima entrega — [E3 · Organização acadêmica](#e3).** Começar pela tarefa **07B** — Manter catálogo de disciplinas.
+**E1 e E2 concluídas. Em andamento — [E3 · Organização acadêmica](#e3).** As tarefas **07B**, **08B** e **09B** aguardam validação.
 
 Este guia acompanha as tarefas do projeto. As regras de negócio ficam em [SPEC.md](./SPEC.md), as convenções em [AGENTS.md](./AGENTS.md) e os contratos da API em [OpenAPI](./docs/openapi.yaml).
 
@@ -10,7 +10,7 @@ Este guia acompanha as tarefas do projeto. As regras de negócio ficam em [SPEC.
 | --- | --- | --- | --- |
 | [E1 · Candidaturas e convites](#e1) | 01–03 | Base existente | Concluída |
 | [E2 · Entrada do professor](#e2) | 04–06 | Login e convites existentes | Concluída |
-| [E3 · Organização acadêmica](#e3) | 07–12 | E1, E2 | Próxima |
+| [E3 · Organização acadêmica](#e3) | 07–12 | E1, E2 | Em andamento |
 | [E4 · Criação e publicação de exercícios](#e4) | 13–17 | E3 | Pendente |
 | [E5 · Resolução de listas](#e5) | 18–21 | E4 | Pendente |
 | [E6 · Estudo livre e manutenção do banco](#e6) | 22–26 | E5 | Pendente |
@@ -150,6 +150,7 @@ O plano separa aprovação e matrícula. Confirmar D13 antes do par 10.
   - **O que fazer** — Criar, listar, editar e restringir remoção de disciplina vinculada, incluindo permissão de redação.
   - **Por quê** — Reutilizar disciplinas entre anos.
   - **Entregável** — Alterar nome preserva vínculos e disciplina em uso não é excluída.
+  - **Validação pendente** — API, testes e OpenAPI implementados. Aplicar a migration `20261225220000_unique_normalized_subject_name` e validar lint, tipos, testes unitários, integração e E2E. Conferir unicidade sem acentos ou distinção de caixa e bloqueio por turma encerrada, assunto ou exercício (RN-28).
 
 - [ ] **[FE] Gerir disciplinas** · `07F` · Média
   - **O que fazer** — Criar listagem e formulário com opção de redação.
@@ -159,9 +160,10 @@ O plano separa aprovação e matrícula. Confirmar D13 antes do par 10.
 ### 08 · Criação de turmas
 
 - [ ] **[BE] Criar e consultar turmas** · `08B` · Média
-  - **O que fazer** — Criar a turma noturna do ano letivo e consultar a turma atual e o histórico (RN-27).
+  - **O que fazer** — Criar a turma informando somente o ano letivo. Gerar o nome `Pré Universitário - Turma de {ano letivo}`, listar a turma atual e o histórico e consultar os detalhes (RN-27).
   - **Por quê** — Manter uma única grade por ano letivo.
   - **Entregável** — A turma nasce ativa. A API recusa outra turma para o mesmo ano, inclusive se a anterior estiver encerrada.
+  - **Validação pendente** — API, OpenAPI e testes escritos. Verificar anos duplicados antes de aplicar a migration `20261225230000_unique_class_group_school_year`. Validar lint, tipos, testes unitários, integração e E2E, incluindo concorrência, contagens e a virada de ano em Recife.
 
 - [ ] **[FE] Organizar turmas por ano** · `08F` · Fácil
   - **O que fazer** — Exibir uma turma noturna por ano, com busca por ano ou disciplina e sem filtros adicionais. Solicitar apenas o ano no cadastro.
@@ -171,9 +173,10 @@ O plano separa aprovação e matrícula. Confirmar D13 antes do par 10.
 ### 09 · Grade e docentes
 
 - [ ] **[BE] Atribuir disciplina e professor** · `09B` · Média
-  - **O que fazer** — Listar docentes ativos e associar cada disciplina da turma ao professor responsável.
+  - **O que fazer** — Listar docentes ativos, consultar a grade, atribuir uma disciplina à turma e trocar o professor responsável preservando o vínculo (RN-29).
   - **Por quê** — Definir o alcance das permissões docentes.
   - **Entregável** — Um professor pode lecionar várias disciplinas. A mesma disciplina não se repete na grade anual.
+  - **Validação pendente** — API, OpenAPI e testes escritos. Validar lint, tipos, testes unitários, integração e E2E, incluindo concorrência, permissões, consulta de turmas encerradas e preservação de listas e materiais ao trocar professor.
 
 - [ ] **[FE] Montar grade da turma** · `09F` · Média
   - **O que fazer** — Selecionar disciplina e professor por vínculo.
