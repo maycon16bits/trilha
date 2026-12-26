@@ -291,6 +291,7 @@ model AuthToken {
 // ACADÊMICO
 // ============================================================
 
+// A migration também garante unicidade por subject_name_key(name), sem distinguir acentos ou caixa.
 model Subject {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name        String   @unique @db.VarChar(100)
@@ -320,7 +321,7 @@ model Topic {
 model ClassGroup {
   id         String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name       String           @db.VarChar(100)
-  schoolYear Int              @map("school_year") @db.SmallInt
+  schoolYear Int              @unique @map("school_year") @db.SmallInt
   status     ClassGroupStatus @default(ACTIVE)
   closedAt   DateTime?        @map("closed_at") @db.Timestamptz(3)
   createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
