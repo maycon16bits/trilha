@@ -2,7 +2,7 @@ openapi: 3.1.2
 info:
   title: Trilha API
   version: 1.0.0
-  description: "API da plataforma Trilha para autenticação, convites de alunos e professores e candidaturas de alunos."
+  description: "API da plataforma Trilha para autenticação, convites, candidaturas, disciplinas, turmas e grade docente."
 servers:
   - url: /
     description: Servidor que disponibiliza a especificação
@@ -13,6 +13,8 @@ tags:
   - name: Convites docentes
   - name: Professores
   - name: Candidaturas
+  - name: Disciplinas
+  - name: Turmas
 paths:
   /health:
     get:
@@ -836,6 +838,43 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
+  /teachers/active:
+    get:
+      operationId: listActiveTeachers
+      tags: [Professores]
+      summary: Listar professores disponíveis para a grade
+      description: >-
+        A coordenação ativa consulta docentes com conta ativa e perfil de equipe, em ordem alfabética.
+        Um professor já atribuído a outras disciplinas ou turmas continua disponível.
+      security:
+        - accessToken: []
+      responses:
+        "200":
+          description: Professores elegíveis. Sem docentes disponíveis, items é uma lista vazia.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ActiveTeacher"
+              example:
+                items:
+                  - teacherId: aca935b0-f7a2-41d2-99e0-5f7eef40499c
+                    name: Carlos Silva
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /teachers/me:
     get:
       operationId: viewMyTeacherProfile
@@ -887,6 +926,480 @@ paths:
                 error:
                   code: TEACHER_PROFILE_NOT_FOUND
                   message: Perfil docente não encontrado
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /subjects:
+    post:
+      operationId: createSubject
+      tags: [Disciplinas]
+      summary: Cadastrar uma disciplina
+      description: >-
+        Exclusivo para a coordenação ativa. A disciplina nasce ativa e pode ser usada em vários anos.
+        O cadastro preserva a grafia do nome e ignora diferenças de acentuação e de maiúsculas na comparação.
+        O servidor identifica o coordenador pela sessão.
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSubjectRequest"
+            example:
+              name: Redação
+              allowsEssay: true
+      responses:
+        "201":
+          $ref: "#/components/responses/SubjectSaved"
+        "400":
+          $ref: "#/components/responses/InvalidSubjectInput"
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "409":
+          $ref: "#/components/responses/SubjectAlreadyExists"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    get:
+      operationId: listSubjects
+      tags: [Disciplinas]
+      summary: Listar o catálogo de disciplinas
+      description: >-
+        Exclusivo para a coordenação ativa. Retorna todas as disciplinas em ordem alfabética.
+        A contagem inclui turmas encerradas. Uma disciplina pode ter zero turmas e ainda ter
+        assuntos ou exercícios que impedem a exclusão. Sem resultados, items é uma lista vazia.
+      security:
+        - accessToken: []
+      parameters:
+        - name: search
+          in: query
+          description: Parte do nome, sem distinguir acentos ou maiúsculas. Informe o parâmetro uma única vez.
+          schema:
+            type: string
+          example: matem
+      responses:
+        "200":
+          description: Catálogo de disciplinas.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SubjectListItem"
+              example:
+                items:
+                  - subjectId: c48bfcc4-681a-4cb2-b317-dcb6145b6f65
+                    name: Matemática
+                    allowsEssay: false
+                    isActive: true
+                    classGroupsCount: 2
+                    canDelete: false
+        "400":
+          $ref: "#/components/responses/InvalidSubjectInput"
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /subjects/{subjectId}:
+    parameters:
+      - $ref: "#/components/parameters/SubjectId"
+    patch:
+      operationId: updateSubject
+      tags: [Disciplinas]
+      summary: Editar uma disciplina
+      description: >-
+        Exclusivo para a coordenação ativa. Informe pelo menos um dos campos editáveis.
+        A alteração vale para todos os anos e preserva o identificador, os vínculos e os campos omitidos.
+        Envie allowsEssay com valor false para desabilitar a permissão de redação.
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSubjectRequest"
+            example:
+              name: Matemática Geral
+      responses:
+        "200":
+          $ref: "#/components/responses/SubjectSaved"
+        "400":
+          $ref: "#/components/responses/InvalidSubjectInput"
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "404":
+          $ref: "#/components/responses/SubjectNotFound"
+        "409":
+          $ref: "#/components/responses/SubjectAlreadyExists"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      operationId: deleteSubject
+      tags: [Disciplinas]
+      summary: Excluir uma disciplina sem vínculos
+      description: >-
+        Exclusivo para a coordenação ativa. Remove o registro do catálogo e libera o nome.
+        A API confere os vínculos novamente no momento da exclusão, mesmo que a listagem tenha
+        retornado canDelete igual a true.
+      security:
+        - accessToken: []
+      responses:
+        "204":
+          description: Disciplina removida. Resposta sem corpo.
+        "400":
+          $ref: "#/components/responses/InvalidSubjectInput"
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "404":
+          $ref: "#/components/responses/SubjectNotFound"
+        "409":
+          description: Existe vínculo com turma, assunto ou exercício, inclusive turma encerrada ou exercício arquivado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error:
+                  code: SUBJECT_IN_USE
+                  message: A disciplina está em uso. Você pode editar os dados, mas não removê-la
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /class-groups:
+    post:
+      operationId: createClassGroup
+      tags: [Turmas]
+      summary: Criar a turma de um ano letivo
+      description: >-
+        Apenas coordenadores ativos podem criar turmas. Informe somente o ano letivo.
+        A API gera o nome, inicia a turma como ACTIVE e preserva as turmas de outros anos.
+        O ano de uma turma encerrada continua reservado. Repetir o cadastro devolve 409.
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateClassGroupRequest"
+            example:
+              schoolYear: 2027
+      responses:
+        "201":
+          description: Turma criada. Use classGroupId para consultar os detalhes.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedClassGroup"
+              example:
+                classGroupId: 875629ab-abb4-4aac-9248-a78a8df4d519
+                name: Pré Universitário - Turma de 2027
+                schoolYear: 2027
+                status: ACTIVE
+                closedAt: null
+                createdAt: "2026-12-25T20:00:00.000Z"
+        "400":
+          description: Corpo ausente, ano inválido ou campos adicionais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "409":
+          description: Ano letivo já cadastrado, inclusive se a turma estiver encerrada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error:
+                  code: CLASS_GROUP_ALREADY_EXISTS
+                  message: Já existe uma turma para o ano letivo de 2027
+        "500":
+          $ref: "#/components/responses/InternalError"
+    get:
+      operationId: listClassGroups
+      tags: [Turmas]
+      summary: Consultar turmas e histórico
+      description: >-
+        Apenas coordenadores ativos. Lista turmas ativas e encerradas em ordem decrescente de ano letivo.
+        A busca preserva a contagem total da turma e não repete turmas com várias disciplinas correspondentes.
+        Quando não há resultados, items é uma lista vazia.
+      security:
+        - accessToken: []
+      parameters:
+        - name: search
+          in: query
+          description: Parte do ano ou do nome de uma disciplina, ignorando acentos e diferenças de caixa.
+          schema:
+            type: string
+          example: fisica
+      responses:
+        "200":
+          description: Turmas correspondentes à consulta.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ClassGroupSummary"
+              example:
+                items:
+                  - classGroupId: 41a93b18-6412-4fb5-a177-bacdf2369816
+                    name: Pré Universitário - Turma de 2025
+                    schoolYear: 2025
+                    status: CLOSED
+                    closedAt: "2025-12-20T22:00:00.000Z"
+                    isCurrentYear: false
+                    subjectsCount: 6
+                    studentsCount: 35
+        "400":
+          description: Parâmetro search repetido ou inválido.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /class-groups/{classGroupId}:
+    get:
+      operationId: viewClassGroup
+      tags: [Turmas]
+      summary: Consultar detalhes de uma turma
+      description: A coordenação ativa pode consultar qualquer turma, inclusive após o encerramento.
+      security:
+        - accessToken: []
+      parameters:
+        - name: classGroupId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Dados da turma, contagens e data de criação.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClassGroupDetails"
+              example:
+                classGroupId: 875629ab-abb4-4aac-9248-a78a8df4d519
+                name: Pré Universitário - Turma de 2027
+                schoolYear: 2027
+                status: ACTIVE
+                closedAt: null
+                isCurrentYear: false
+                subjectsCount: 0
+                studentsCount: 0
+                createdAt: "2026-12-25T20:00:00.000Z"
+        "400":
+          description: Identificador de turma inválido.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "404":
+          description: Turma não encontrada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error:
+                  code: CLASS_GROUP_NOT_FOUND
+                  message: Turma não encontrada
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /class-groups/{classGroupId}/subjects:
+    parameters:
+      - $ref: "#/components/parameters/GradeClassGroupId"
+    get:
+      operationId: listClassSubjects
+      tags: [Turmas]
+      summary: Consultar a grade e os responsáveis da turma
+      description: >-
+        Disponível à coordenação ativa, inclusive em turmas encerradas. Ordena por nome da disciplina.
+        Mostra o vínculo mesmo que o professor tenha sido inativado após a atribuição.
+      security:
+        - accessToken: []
+      responses:
+        "200":
+          description: Grade da turma. Sem disciplinas vinculadas, items é uma lista vazia.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ClassSubjectSummary"
+              example:
+                items:
+                  - classSubjectId: 05ea21b9-cecf-47bb-90aa-22dedaa41650
+                    subject:
+                      subjectId: c48bfcc4-681a-4cb2-b317-dcb6145b6f65
+                      name: Matemática
+                      allowsEssay: false
+                    teacher:
+                      teacherId: aca935b0-f7a2-41d2-99e0-5f7eef40499c
+                      name: Carlos Silva
+                      status: ACTIVE
+        "400":
+          $ref: "#/components/responses/InvalidClassSubjectInput"
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "404":
+          description: Turma inexistente (CLASS_GROUP_NOT_FOUND).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: assignClassSubject
+      tags: [Turmas]
+      summary: Atribuir uma disciplina e seu professor à turma
+      description: >-
+        A coordenação ativa informa os IDs de uma disciplina ativa do catálogo e de um professor ativo.
+        A mesma disciplina só pode ser vinculada uma vez à turma. Para mudar o responsável, use PATCH
+        com o classSubjectId do vínculo retornado.
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignClassSubjectRequest"
+            example:
+              subjectId: c48bfcc4-681a-4cb2-b317-dcb6145b6f65
+              teacherId: aca935b0-f7a2-41d2-99e0-5f7eef40499c
+      responses:
+        "201":
+          $ref: "#/components/responses/ClassSubjectSaved"
+        "400":
+          $ref: "#/components/responses/InvalidClassSubjectInput"
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "404":
+          description: Turma, disciplina ou perfil inexistente (CLASS_GROUP_NOT_FOUND, SUBJECT_NOT_FOUND ou TEACHER_PROFILE_NOT_FOUND).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: CLASS_GROUP_CLOSED, SUBJECT_INACTIVE, TEACHER_UNAVAILABLE ou CLASS_SUBJECT_ALREADY_EXISTS.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error:
+                  code: CLASS_SUBJECT_ALREADY_EXISTS
+                  message: A disciplina já pertence à grade desta turma
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /class-groups/{classGroupId}/subjects/{classSubjectId}:
+    parameters:
+      - $ref: "#/components/parameters/GradeClassGroupId"
+      - name: classSubjectId
+        in: path
+        description: UUID do vínculo na grade, disponível na consulta de disciplinas da turma.
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: changeClassSubjectTeacher
+      tags: [Turmas]
+      summary: Trocar o professor responsável por uma disciplina da turma
+      description: >-
+        A coordenação ativa altera somente o professor de um vínculo existente na turma informada.
+        O vínculo, as listas, os materiais e a autoria dos envios são preservados.
+        Repetir o professor atual, se ainda elegível, devolve 200 sem gravar novamente.
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeClassSubjectTeacherRequest"
+            example:
+              teacherId: aca935b0-f7a2-41d2-99e0-5f7eef40499c
+      responses:
+        "200":
+          $ref: "#/components/responses/ClassSubjectSaved"
+        "400":
+          $ref: "#/components/responses/InvalidClassSubjectInput"
+        "401":
+          $ref: "#/components/responses/CoordinatorUnauthorized"
+        "403":
+          $ref: "#/components/responses/CoordinatorForbidden"
+        "404":
+          description: CLASS_GROUP_NOT_FOUND, TEACHER_PROFILE_NOT_FOUND ou CLASS_SUBJECT_NOT_FOUND (inclui vínculo de outra turma).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Turma encerrada (CLASS_GROUP_CLOSED) ou conta sem papel docente ativo (TEACHER_UNAVAILABLE).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           $ref: "#/components/responses/InternalError"
   /student-applications:
@@ -1468,6 +1981,21 @@ components:
       bearerFormat: JWT
       description: JWT retornado pelo login em accessToken.
   parameters:
+    GradeClassGroupId:
+      name: classGroupId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SubjectId:
+      name: subjectId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      example: c48bfcc4-681a-4cb2-b317-dcb6145b6f65
     InvitationId:
       name: invitationId
       in: path
@@ -1491,6 +2019,66 @@ components:
         type: string
         const: no-store
   responses:
+    InvalidClassSubjectInput:
+      description: Identificador inválido, campo obrigatório ausente ou campo adicional.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    ClassSubjectSaved:
+      description: Vínculo da disciplina com o professor responsável.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ClassSubject"
+          example:
+            classSubjectId: 05ea21b9-cecf-47bb-90aa-22dedaa41650
+            classGroupId: 875629ab-abb4-4aac-9248-a78a8df4d519
+            subjectId: c48bfcc4-681a-4cb2-b317-dcb6145b6f65
+            teacherId: aca935b0-f7a2-41d2-99e0-5f7eef40499c
+    SubjectSaved:
+      description: Disciplina salva no catálogo.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Subject"
+          example:
+            subjectId: c48bfcc4-681a-4cb2-b317-dcb6145b6f65
+            name: Redação
+            allowsEssay: true
+            isActive: true
+    InvalidSubjectInput:
+      description: UUID ou dados inválidos, campo extra, edição vazia ou parâmetro de busca repetido.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    SubjectNotFound:
+      description: Disciplina inexistente.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+          example:
+            error:
+              code: SUBJECT_NOT_FOUND
+              message: Disciplina não encontrada
+    SubjectAlreadyExists:
+      description: O nome já pertence a outra disciplina.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+          example:
+            error:
+              code: SUBJECT_ALREADY_EXISTS
+              message: Já existe uma disciplina com esse nome
     InvitationIssued:
       description: Convite criado com validade de sete dias. Use o token para compor o link do convidado.
       headers:
@@ -1598,6 +2186,208 @@ components:
               code: INTERNAL_ERROR
               message: Erro interno do servidor.
   schemas:
+    ActiveTeacher:
+      type: object
+      additionalProperties: false
+      required: [teacherId, name]
+      properties:
+        teacherId:
+          type: string
+          format: uuid
+        name:
+          type: string
+    AssignClassSubjectRequest:
+      type: object
+      additionalProperties: false
+      required: [subjectId, teacherId]
+      properties:
+        subjectId:
+          type: string
+          format: uuid
+        teacherId:
+          type: string
+          format: uuid
+    ChangeClassSubjectTeacherRequest:
+      type: object
+      additionalProperties: false
+      required: [teacherId]
+      properties:
+        teacherId:
+          type: string
+          format: uuid
+    ClassSubject:
+      type: object
+      additionalProperties: false
+      required: [classSubjectId, classGroupId, subjectId, teacherId]
+      properties:
+        classSubjectId:
+          type: string
+          format: uuid
+        classGroupId:
+          type: string
+          format: uuid
+        subjectId:
+          type: string
+          format: uuid
+        teacherId:
+          type: string
+          format: uuid
+    ClassSubjectSummary:
+      type: object
+      additionalProperties: false
+      required: [classSubjectId, subject, teacher]
+      properties:
+        classSubjectId:
+          type: string
+          format: uuid
+        subject:
+          type: object
+          additionalProperties: false
+          required: [subjectId, name, allowsEssay]
+          properties:
+            subjectId:
+              type: string
+              format: uuid
+            name:
+              $ref: "#/components/schemas/SubjectName"
+            allowsEssay:
+              type: boolean
+        teacher:
+          type: object
+          additionalProperties: false
+          required: [teacherId, name, status]
+          properties:
+            teacherId:
+              type: string
+              format: uuid
+            name:
+              type: string
+            status:
+              type: string
+              enum: [ACTIVE, INACTIVE]
+    SchoolYear:
+      type: integer
+      minimum: 1000
+      maximum: 9999
+      example: 2027
+    CreateClassGroupRequest:
+      type: object
+      additionalProperties: false
+      required: [schoolYear]
+      properties:
+        schoolYear:
+          $ref: "#/components/schemas/SchoolYear"
+    ClassGroup:
+      type: object
+      required: [classGroupId, name, schoolYear, status, closedAt]
+      properties:
+        classGroupId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Pré Universitário - Turma de 2027
+        schoolYear:
+          $ref: "#/components/schemas/SchoolYear"
+        status:
+          type: string
+          enum: [ACTIVE, CLOSED]
+        closedAt:
+          type: [string, "null"]
+          format: date-time
+    CreatedClassGroup:
+      allOf:
+        - $ref: "#/components/schemas/ClassGroup"
+        - type: object
+          required: [createdAt]
+          properties:
+            status:
+              const: ACTIVE
+            closedAt:
+              type: "null"
+            createdAt:
+              type: string
+              format: date-time
+    ClassGroupSummary:
+      allOf:
+        - $ref: "#/components/schemas/ClassGroup"
+        - type: object
+          required: [isCurrentYear, subjectsCount, studentsCount]
+          properties:
+            isCurrentYear:
+              type: boolean
+              description: O ano letivo coincide com o ano de calendário em America/Recife, independentemente do status.
+            subjectsCount:
+              type: integer
+              minimum: 0
+              description: Total de disciplinas vinculadas à turma.
+            studentsCount:
+              type: integer
+              minimum: 0
+              description: Total de matrículas ACTIVE. Matrículas WITHDRAWN ficam fora da contagem.
+    ClassGroupDetails:
+      allOf:
+        - $ref: "#/components/schemas/ClassGroupSummary"
+        - type: object
+          required: [createdAt]
+          properties:
+            createdAt:
+              type: string
+              format: date-time
+    SubjectName:
+      type: string
+      description: Nome de 1 a 100 caracteres após retirar espaços das extremidades.
+      minLength: 1
+      maxLength: 100
+      pattern: '\S'
+      example: Matemática
+    CreateSubjectRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          $ref: "#/components/schemas/SubjectName"
+        allowsEssay:
+          type: boolean
+          default: false
+          description: Habilita o registro de redações na disciplina.
+    UpdateSubjectRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          $ref: "#/components/schemas/SubjectName"
+        allowsEssay:
+          type: boolean
+    Subject:
+      type: object
+      required: [subjectId, name, allowsEssay, isActive]
+      properties:
+        subjectId:
+          type: string
+          format: uuid
+        name:
+          $ref: "#/components/schemas/SubjectName"
+        allowsEssay:
+          type: boolean
+        isActive:
+          type: boolean
+          readOnly: true
+    SubjectListItem:
+      allOf:
+        - $ref: "#/components/schemas/Subject"
+        - type: object
+          required: [classGroupsCount, canDelete]
+          properties:
+            classGroupsCount:
+              type: integer
+              minimum: 0
+              description: Quantidade de turmas vinculadas em todos os anos letivos.
+            canDelete:
+              type: boolean
+              description: Verdadeiro somente se não houver turmas, assuntos ou exercícios vinculados.
     ApiError:
       type: object
       required: [error]
