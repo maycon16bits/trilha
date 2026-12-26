@@ -2,8 +2,12 @@ import { Inject, Service } from "typedi";
 import { PRISMA } from "../tokens";
 import { ConflictError } from "../../../domain/errors/conflict.error";
 import type { User } from "../../../domain/identity/entities/user.entity";
-import type { StudentAccountSummary, UserRepository } from "../../../domain/identity/repositories/user.repository";
-import { UserRole } from "../../../domain/identity/enums";
+import type {
+  ActiveTeacherSummary,
+  StudentAccountSummary,
+  UserRepository,
+} from "../../../domain/identity/repositories/user.repository";
+import { UserRole, UserStatus } from "../../../domain/identity/enums";
 import type { Email } from "../../../domain/identity/value-objects";
 import type { UniqueEntityId } from "../../../domain/shared/unique-entity-id";
 import { Prisma } from "../../../generated/prisma/client";
@@ -17,6 +21,13 @@ export class PrismaUserRepository implements UserRepository {
       user: Pick<Prisma.TransactionClient["user"], "findMany" | "findUnique" | "create" | "updateMany">;
     },
   ) {}
+
+  async findActiveTeachers(): Promise<ActiveTeacherSummary[]> {
+    return this.prisma.user.findMany({
+      where: { role: UserRole.TEACHER, status: UserStatus.ACTIVE, staffProfile: { isNot: null } },
+      select: { id: true, name: true },
+    });
+  }
 
   async findStudentAccountsByIds(ids: readonly string[]): Promise<StudentAccountSummary[]> {
     if (ids.length === 0) return [];

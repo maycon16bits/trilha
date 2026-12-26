@@ -1,6 +1,11 @@
 import { ConflictError } from "../../domain/errors/conflict.error";
 import { User } from "../../domain/identity/entities/user.entity";
-import type { StudentAccountSummary, UserRepository } from "../../domain/identity/repositories/user.repository";
+import type { StaffProfileRepository } from "../../domain/identity/repositories";
+import type {
+  ActiveTeacherSummary,
+  StudentAccountSummary,
+  UserRepository,
+} from "../../domain/identity/repositories/user.repository";
 import { UserRole, UserStatus } from "../../domain/identity/enums";
 import type { Email } from "../../domain/identity/value-objects";
 import type { UniqueEntityId } from "../../domain/shared/unique-entity-id";
@@ -23,6 +28,17 @@ function copy(user: User, passwordHash = user.passwordHash): User {
 
 export class InMemoryUserRepository implements UserRepository {
   private readonly users = new Map<string, User>();
+
+  constructor(private readonly staff?: Pick<StaffProfileRepository, "findById">) {}
+
+  async findActiveTeachers(): Promise<ActiveTeacherSummary[]> {
+    const items: ActiveTeacherSummary[] = [];
+    for (const user of this.users.values()) {
+      if (user.role !== UserRole.TEACHER || user.status !== UserStatus.ACTIVE) continue;
+      if (await this.staff?.findById(user.id)) items.push({ id: user.id.toString(), name: user.name });
+    }
+    return items;
+  }
 
   async findStudentAccountsByIds(ids: readonly string[]): Promise<StudentAccountSummary[]> {
     const selected = new Set(ids);
