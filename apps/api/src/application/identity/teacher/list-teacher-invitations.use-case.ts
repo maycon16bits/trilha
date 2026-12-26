@@ -3,7 +3,7 @@ import { INVITATION_REPOSITORY, USER_REPOSITORY } from "../../tokens";
 import { BadRequestError } from "../../../domain/errors/bad-request.error";
 import { InvitationStatus } from "../../../domain/identity/enums";
 import type { InvitationRepository, UserRepository } from "../../../domain/identity/repositories";
-import { requireActiveCoordinator } from "../invitations/invitation-access";
+import { requireActiveCoordinator } from "../require-active-coordinator";
 
 interface ListTeacherInvitationsInput {
   coordinatorId: string;

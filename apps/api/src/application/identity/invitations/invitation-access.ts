@@ -1,14 +1,14 @@
 import type { Invitation } from "../../../domain/identity/entities/invitation.entity";
-import { InvitationStatus, UserRole, UserStatus } from "../../../domain/identity/enums";
+import { InvitationStatus, UserRole } from "../../../domain/identity/enums";
 import type { InvitationRepository, UserRepository } from "../../../domain/identity/repositories";
 import { InvitationNotFoundError } from "../../../domain/errors/invitation-not-found.error";
 import { InvalidInvitationError } from "../../../domain/errors/invalid-invitation.error";
-import { UnauthorizedError } from "../../../domain/errors/unauthorized.error";
 import { UniqueEntityId } from "../../../domain/shared/unique-entity-id";
 import type {
   InvitationTokenCipher,
   InvitationTokenService,
 } from "../../../domain/identity/services/invitation-token-cipher";
+import { requireActiveCoordinator } from "../require-active-coordinator";
 
 export type InvitationRole = UserRole.STUDENT | UserRole.TEACHER;
 type TokenHasher = Pick<InvitationTokenService, "hashToken">;
@@ -16,15 +16,6 @@ type TokenHasher = Pick<InvitationTokenService, "hashToken">;
 export interface InvitationAccessInput {
   coordinatorId: string;
   invitationId: string;
-}
-
-export async function requireActiveCoordinator(coordinatorId: string, users: Pick<UserRepository, "findById">) {
-  const id = new UniqueEntityId(coordinatorId);
-  const coordinator = await users.findById(id);
-  if (coordinator?.role !== UserRole.COORDINATOR || coordinator.status !== UserStatus.ACTIVE) {
-    throw new UnauthorizedError("Apenas coordenadores ativos podem gerenciar convites");
-  }
-  return id;
 }
 
 export async function findInvitation(

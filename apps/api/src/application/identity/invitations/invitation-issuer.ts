@@ -22,12 +22,12 @@ import type {
 } from "../../../domain/identity/services/invitation-token-cipher";
 import { Email, Phone } from "../../../domain/identity/value-objects";
 import { UniqueEntityId } from "../../../domain/shared/unique-entity-id";
+import { requireActiveCoordinator } from "../require-active-coordinator";
 import {
   findInvitation,
   type InvitationAccessInput,
   type InvitationRole,
   recoverInvitationToken,
-  requireActiveCoordinator,
 } from "./invitation-access";
 
 export interface CreateInvitationInput {
