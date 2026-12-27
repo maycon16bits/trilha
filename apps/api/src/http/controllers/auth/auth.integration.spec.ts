@@ -1,49 +1,17 @@
-import { AuthController } from "./auth.controller";
-import { createHmac, randomBytes } from "node:crypto";
-import request from "supertest";
-import { createApp } from "../../../app";
-import { AuthenticateUserUseCase } from "../../../application/identity/auth/authenticate-user.use-case";
+import { createHmac } from "node:crypto";
 import { User } from "../../../domain/identity/entities/user.entity";
 import { UserRole } from "../../../domain/identity/enums";
-import { createPrismaClient } from "../../../infrastructure/database/prisma";
 import { PrismaUserRepository } from "../../../infrastructure/database/repositories/prisma-user.repository";
-import { CryptoService } from "../../../infrastructure/security/crypto.service";
-import { JwtAccessTokenService } from "../../../infrastructure/security/jwt-access-token.service";
+import { expectResponse, type ApiError } from "../../../test/make-request";
+import { crypto, key, prisma } from "../../../test/integration-api";
 
 describe("POST /auth/login", () => {
   const credentials = { email: "usuario@example.com", password: "Senha-segura-123" };
-  const key = randomBytes(32);
-  const crypto = new CryptoService();
-  const tokens = new JwtAccessTokenService(key);
-  let prisma: ReturnType<typeof createPrismaClient>;
-  let users: PrismaUserRepository;
-  let app: ReturnType<typeof createApp>;
+  const users = new PrismaUserRepository(prisma);
   let passwordHash: string;
 
   beforeAll(async () => {
-    const databaseUrl = process.env.TEST_DATABASE_URL;
-    if (!databaseUrl) {
-      throw new Error("TEST_DATABASE_URL não foi configurada pelo setup de testes SQL");
-    }
-
-    prisma = createPrismaClient(databaseUrl);
-    users = new PrismaUserRepository(prisma);
-    app = createApp({
-      prisma,
-      controllers: [AuthController],
-      accessTokenVerifier: tokens,
-      services: [
-        {
-          id: AuthenticateUserUseCase,
-          value: new AuthenticateUserUseCase(users, crypto, tokens),
-        },
-      ],
-    });
     passwordHash = await crypto.hashPassword(credentials.password);
-  });
-
-  afterAll(async () => {
-    await prisma?.$disconnect();
   });
 
   async function addUser(role = UserRole.STUDENT) {
@@ -58,19 +26,22 @@ describe("POST /auth/login", () => {
 
   it("invalidates the current session on logout", async () => {
     await addUser();
-    const login = await request(app).post("/auth/login").send(credentials).expect(200);
+    const login = await expectResponse<{ accessToken: string }>(
+      { method: "post", path: "/auth/login", body: credentials },
+      200,
+    );
     const authorization = "Bearer " + login.body.accessToken;
-    await request(app).post("/auth/logout").set("Authorization", authorization).expect(204);
-    await request(app).post("/auth/logout").set("Authorization", authorization).expect(401);
+    await expectResponse({ method: "post", path: "/auth/logout", headers: { Authorization: authorization } }, 204);
+    await expectResponse({ method: "post", path: "/auth/logout", headers: { Authorization: authorization } }, 401);
   });
 
   it("retorna um JWT assinado com o ID e a role persistidos", async () => {
     const user = await addUser(UserRole.COORDINATOR);
-    const response = await request(app)
-      .post("/auth/login")
-      .send({ ...credentials, email: ` ${credentials.email.toUpperCase()} ` })
-      .expect(200)
-      .expect("Cache-Control", "no-store");
+    const response = await expectResponse<{ accessToken: string }>(
+      { method: "post", path: "/auth/login", body: { ...credentials, email: ` ${credentials.email.toUpperCase()} ` } },
+      200,
+      { headers: { "Cache-Control": "no-store" } },
+    );
 
     expect(response.body).toEqual({ accessToken: expect.any(String) });
     const parts: string[] = response.body.accessToken.split(".");
@@ -85,18 +56,18 @@ describe("POST /auth/login", () => {
 
   it("retorna o mesmo 401 para senha incorreta, e-mail desconhecido e conta inativa", async () => {
     const user = await addUser();
-    const wrongPassword = await request(app)
-      .post("/auth/login")
-      .send({ ...credentials, password: "incorreta" })
-      .expect(401);
-    const unknownEmail = await request(app)
-      .post("/auth/login")
-      .send({ ...credentials, email: "desconhecido@example.com" })
-      .expect(401);
+    const wrongPassword = await expectResponse<ApiError>(
+      { method: "post", path: "/auth/login", body: { ...credentials, password: "incorreta" } },
+      401,
+    );
+    const unknownEmail = await expectResponse<ApiError>(
+      { method: "post", path: "/auth/login", body: { ...credentials, email: "desconhecido@example.com" } },
+      401,
+    );
 
     user.deactivate(new Date());
     await users.save(user);
-    const inactive = await request(app).post("/auth/login").send(credentials).expect(401);
+    const inactive = await expectResponse<ApiError>({ method: "post", path: "/auth/login", body: credentials }, 401);
 
     expect(wrongPassword.body).toEqual({ error: { code: "INVALID_CREDENTIALS", message: "Credenciais inválidas" } });
     expect(unknownEmail.body).toEqual(wrongPassword.body);
@@ -108,7 +79,7 @@ describe("POST /auth/login", () => {
     ["senha ausente", { email: credentials.email }],
     ["role fornecida no corpo", { ...credentials, role: UserRole.COORDINATOR }],
   ])("retorna 400 para %s", async (_case, body) => {
-    const response = await request(app).post("/auth/login").send(body).expect(400);
+    const response = await expectResponse<ApiError>({ method: "post", path: "/auth/login", body }, 400);
 
     expect(response.body).toMatchObject({ error: { code: "VALIDATION_ERROR" } });
   });
