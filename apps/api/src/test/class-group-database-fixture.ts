@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { UserRole, UserStatus } from "../domain/identity/enums";
+import { SchoolSituation, UserRole, UserStatus } from "../domain/identity/enums";
 import { createPrismaClient } from "../infrastructure/database/prisma";
 import { PrismaClassGroupRepository } from "../infrastructure/database/repositories/academic/prisma-class-group.repository";
 import { PrismaUserRepository } from "../infrastructure/database/repositories/prisma-user.repository";
@@ -56,7 +56,7 @@ export function classGroupDatabaseFixture() {
         birthDate: new Date("2006-06-01T00:00:00Z"),
         educationLevel: "HIGH_SCHOOL_COMPLETED",
         schoolName: "Escola de teste",
-        schoolSituation: "COMPLETED",
+        schoolSituation: SchoolSituation.FINISHED,
         approvalStatus: "APPROVED",
         emergencyContact: {
           create: { name: "Contato de teste", relationship: "Mãe", phone: "81988888888", isGuardian: true },
