@@ -1,67 +1,69 @@
-const { execFileSync } = require("node:child_process");
-const { dirname, resolve } = require("node:path");
+const { once } = require("node:events");
+const { createServer } = require("node:http");
 const { Client } = require("pg");
-const { bin } = require("prisma/package.json");
 
-const prismaCli = resolve(dirname(require.resolve("prisma/package.json")), bin.prisma);
+// A limpeza só pode atingir o serviço db-test, independentemente do .env da aplicação.
+const databaseUrl = "postgresql://trilha_test:trilha_test@127.0.0.1:5433/trilha_test";
 
-const server = "postgresql://trilha_test:trilha_test@127.0.0.1:5433";
-const databaseUrl = `${server}/trilha_test`;
-process.env.TEST_DATABASE_URL = databaseUrl;
-process.env.DATABASE_URL = databaseUrl;
-
-const admin = new Client({ connectionString: `${server}/postgres`, connectionTimeoutMillis: 5000 });
-let locked = false;
-let ready = false;
-
-async function clearRows() {
-  if (!ready) return;
-
+module.exports = async function setupIntegration() {
   const database = new Client({ connectionString: databaseUrl, connectionTimeoutMillis: 5000 });
-  await database.connect();
+  let handler;
+  const server = createServer((request, response) => {
+    if (handler) return handler(request, response);
+    response.writeHead(503).end();
+  });
+
   try {
+    await database.connect();
+    const {
+      rows: [target],
+    } = await database.query(`
+      SELECT current_database() AS name, to_regclass('public.users') IS NOT NULL AS has_users,
+             pg_try_advisory_lock(5433) AS locked
+    `);
+    if (target.name !== "trilha_test") {
+      throw new Error("A limpeza só é permitida no banco trilha_test.");
+    }
+    if (!target.has_users) {
+      throw new Error("A tabela public.users não existe em trilha_test. Rode npm run db:test:prepare -w apps/api.");
+    }
+    if (!target.locked) throw new Error("Outra execução está usando o banco trilha_test.");
+
     const { rows } = await database.query(`
       SELECT format('%I.%I', schemaname, tablename) AS name
       FROM pg_tables
       WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'
     `);
-    if (rows.length > 0) {
-      await database.query(`TRUNCATE TABLE ${rows.map((row) => row.name).join(", ")} RESTART IDENTITY CASCADE`);
-    }
-  } finally {
+    const tables = rows.map((row) => row.name).join(", ");
+    const clearRows = async () => {
+      await database.query(`TRUNCATE TABLE ${tables} RESTART IDENTITY`);
+    };
+
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+
+    globalThis.integration = {
+      databaseUrl,
+      baseURL: `http://127.0.0.1:${server.address().port}`,
+      clearRows,
+      setApp(app) {
+        handler = app;
+      },
+      async close() {
+        try {
+          await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+        } finally {
+          try {
+            await clearRows();
+          } finally {
+            await database.end();
+          }
+        }
+      },
+    };
+  } catch (error) {
+    if (server.listening) server.close();
     await database.end();
+    throw error;
   }
-}
-
-beforeAll(async () => {
-  await admin.connect();
-  // Serialize suites that share the test database, even across Jest processes.
-  const { rows } = await admin.query("SELECT pg_try_advisory_lock(5433) AS locked");
-  locked = rows[0].locked;
-  if (!locked) {
-    throw new Error("Another SQL test suite is using trilha_test");
-  }
-
-  await admin.query("DROP DATABASE IF EXISTS trilha_test WITH (FORCE)");
-  await admin.query("CREATE DATABASE trilha_test");
-  execFileSync(process.execPath, [prismaCli, "migrate", "deploy", "--config", "prisma7.config.ts"], {
-    cwd: resolve(__dirname, "../.."),
-    env: { ...process.env, DATABASE_URL: databaseUrl },
-    stdio: "inherit",
-    timeout: 45_000,
-  });
-  ready = true;
-}, 60_000);
-
-beforeEach(clearRows);
-afterEach(clearRows);
-
-afterAll(async () => {
-  try {
-    if (locked) {
-      await admin.query("DROP DATABASE IF EXISTS trilha_test WITH (FORCE)");
-    }
-  } finally {
-    await admin.end();
-  }
-}, 15_000);
+};
