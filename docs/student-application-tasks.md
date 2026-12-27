@@ -139,7 +139,6 @@ Direcionar o aluno autenticado à tela adequada à situação da candidatura e p
 
 ## Critérios de conclusão das tarefas de API
 
-- [ ] Cada caso de uso alterado ou criado tem testes unitários em arquivo próprio com repositórios em memória.
-- [ ] Cada método novo de repositório tem cobertura nas implementações InMemory e Prisma.
+- [ ] Testes de integração dos casos de uso ou E2E cobrem as permissões, as transições de estado da candidatura e os efeitos no banco.
 - [ ] Cada endpoint alterado ou criado tem testes E2E com repositórios Prisma, usando o banco isolado de testes e limpeza antes e depois.
 - [ ] O contrato em `docs/openapi.yaml` inclui autenticação, exemplos de requisição, respostas e erros. As migrations preservam os registros existentes.

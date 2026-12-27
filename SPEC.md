@@ -244,7 +244,7 @@ Nomes de tabela em inglês, `snake_case`; colunas em `snake_case` no banco e `ca
 
 - **Segurança:** senha com hash forte (scrypt do `node:crypto`, com os parâmetros guardados no próprio hash; D15), mensagens de login genéricas, limite de tentativas em login e nas rotas públicas do convite, validação de toda entrada, HTTPS, CORS restrito, autorização conferida nos casos de uso e não só nos controllers.
 - **Privacidade (LGPD):** dados de menores, contatos de emergência (dados de terceiros) e fotos de redação são dados pessoais. Logs sem dados pessoais, política de privacidade (informando a finalidade do contato de emergência), política de retenção e, depois da D24, consentimento do responsável. Eu não sou advogado: revisar isso com um profissional antes de publicar.
-- **Qualidade:** casos de uso com testes unitários, repositórios com testes de integração em PostgreSQL real.
+- **Qualidade** — Testar as regras de domínio com testes unitários. Cobrir os fluxos da aplicação com testes de integração dos casos de uso e testes E2E dos endpoints. Esses testes exercitam os repositórios Prisma em PostgreSQL isolado, sem suítes próprias de repositório.
 - **Operação:** backup do banco, logs estruturados, endpoint de saúde.
 
 ## 9. Decisões técnicas e premissas

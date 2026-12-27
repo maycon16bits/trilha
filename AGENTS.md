@@ -81,7 +81,7 @@ Regras:
 ## Convenções
 
 - Nomes técnicos em inglês em todo o projeto, conforme o glossário do `SPEC.md`. Textos da interface, documentação e comentários de negócio em português.
-- Diretórios, arquivos, segmentos de rota e classes CSS em `kebab-case`, como `teacher-invitations/teacher-invitations.tsx`. Respeitar nomes reservados do framework, como `page.tsx` e o prefixo privado de `_coordinator`, e sufixos como `.use-case.spec.ts`.
+- Diretórios, arquivos, segmentos de rota e classes CSS em `kebab-case`, como `teacher-invitations/teacher-invitations.tsx`. Respeitar nomes reservados do framework, como `page.tsx` e o prefixo privado de `_coordinator`, e sufixos como `.use-case.integration.spec.ts`.
 - Classes, componentes React, tipos e interfaces em `PascalCase`. Funções, métodos, variáveis e propriedades em `camelCase`. Constantes globais e valores de enum em `UPPER_SNAKE_CASE`.
 - Prisma: modelos em PascalCase singular, tabelas e colunas em `snake_case` via `@@map` e `@map`.
 - IDs em UUID. Datas de calendário (chamada, nascimento) como `DATE`, sem fuso; fuso de referência America/Recife.
@@ -106,8 +106,8 @@ Regras:
 
 ## Qualidade
 
-- Casos de uso: testes unitários com repositórios falsos (in-memory).
-- Repositórios: testes de integração contra PostgreSQL real (Docker).
+- Manter testes unitários das regras de domínio. Cobrir os casos de uso por integração ou pelos testes E2E dos endpoints.
+- Verificar a persistência nesses fluxos usando Prisma e PostgreSQL isolado (`db-test`). Não criar testes unitários de casos de uso, repositórios em memória ou suítes próprias de repositório.
 - Antes de dizer que uma tarefa terminou: rodar lint, typecheck e testes.
 
 ## Comandos
@@ -125,7 +125,9 @@ Rodar a partir da raiz do repositório, salvo indicação. Usar o Node do `.nvmr
 | Corrigir lint | `npm run lint:fix -w apps/api` |
 | Typecheck (raiz) | `npm run typecheck` |
 | Formatar | `npm run format -w apps/api` |
-| Testes | `npm test -w apps/api` |
+| Testes sem banco | `npm test -w apps/api` |
+| Subir o PostgreSQL de testes | `docker compose up -d --wait db-test` |
+| Integração e E2E com banco | `npm run test:integration -w apps/api` |
 
 Prisma (rodar dentro de `apps/api`; o Prisma encontra o `prisma7.config.ts` sozinho, não precisa de `--config`):
 

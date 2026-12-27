@@ -99,8 +99,8 @@ Regras:
 
 ## Qualidade
 
-- Casos de uso: testes unitários com repositórios falsos (in-memory).
-- Repositórios: testes de integração contra PostgreSQL real (Docker).
+- Manter testes unitários das regras de domínio. Cobrir os casos de uso por integração ou pelos testes E2E dos endpoints.
+- Verificar a persistência nesses fluxos usando Prisma e PostgreSQL isolado (`db-test`). Não criar testes unitários de casos de uso, repositórios em memória ou suítes próprias de repositório.
 - Antes de dizer que uma tarefa terminou: rodar lint, typecheck e testes.
 
 ## Comandos
@@ -118,7 +118,9 @@ Rodar a partir da raiz do repositório, salvo indicação. Usar o Node do `.nvmr
 | Corrigir lint | `npm run lint:fix -w apps/api` |
 | Typecheck (raiz) | `npm run typecheck` |
 | Formatar | `npm run format -w apps/api` |
-| Testes | `npm test -w apps/api` |
+| Testes sem banco | `npm test -w apps/api` |
+| Subir o PostgreSQL de testes | `docker compose up -d --wait db-test` |
+| Integração e E2E com banco | `npm run test:integration -w apps/api` |
 
 Prisma (rodar dentro de `apps/api`; o Prisma encontra o `prisma7.config.ts` sozinho, não precisa de `--config`):
 

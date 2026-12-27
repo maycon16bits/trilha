@@ -32,7 +32,7 @@ Este guia acompanha as tarefas do projeto. As regras de negócio ficam em [SPEC.
 
 ### Critérios de conclusão
 
-- **Backend** — conferir as permissões no caso de uso. Cobrir cada caso com testes unitários em arquivo próprio e repositórios em memória. Testar os métodos novos nas implementações em memória e Prisma, validar os endpoints com E2E em banco isolado e atualizar o OpenAPI.
+- **Backend** — conferir as permissões no caso de uso. Testar as regras de domínio com testes unitários. Verificar os fluxos e a persistência com testes de integração dos casos de uso ou E2E, usando Prisma e PostgreSQL isolado. Cobrir os endpoints alterados com E2E e atualizar o OpenAPI.
 - **Frontend** — integrar a interface à API e verificar carregamento, erros, estado vazio, sessão expirada e uso em celular e desktop, conforme o fluxo.
 - **Integração** — conferir o cenário esperado e a recusa de acesso por perfil indevido. Executar lint, verificação de tipos e testes aplicáveis. Registrar impedimentos antes de encerrar a tarefa.
 
@@ -150,7 +150,7 @@ O plano separa aprovação e matrícula. Confirmar D13 antes do par 10.
   - **O que fazer** — Criar, listar, editar e restringir remoção de disciplina vinculada, incluindo permissão de redação.
   - **Por quê** — Reutilizar disciplinas entre anos.
   - **Entregável** — Alterar nome preserva vínculos e disciplina em uso não é excluída.
-  - **Validação pendente** — API, testes e OpenAPI implementados. Aplicar a migration `20261225220000_unique_normalized_subject_name` e validar lint, tipos, testes unitários, integração e E2E. Conferir unicidade sem acentos ou distinção de caixa e bloqueio por turma encerrada, assunto ou exercício (RN-28).
+  - **Validação pendente** — API, testes e OpenAPI implementados. Aplicar a migration `20261225220000_unique_normalized_subject_name` e validar lint, tipos, testes de domínio e E2E. Conferir unicidade sem acentos ou distinção de caixa e bloqueio por turma encerrada, assunto ou exercício (RN-28).
 
 - [ ] **[FE] Gerir disciplinas** · `07F` · Média
   - **O que fazer** — Criar listagem e formulário com opção de redação.
@@ -163,7 +163,7 @@ O plano separa aprovação e matrícula. Confirmar D13 antes do par 10.
   - **O que fazer** — Criar a turma informando somente o ano letivo. Gerar o nome `Pré Universitário - Turma de {ano letivo}`, listar a turma atual e o histórico e consultar os detalhes (RN-27).
   - **Por quê** — Manter uma única grade por ano letivo.
   - **Entregável** — A turma nasce ativa. A API recusa outra turma para o mesmo ano, inclusive se a anterior estiver encerrada.
-  - **Validação pendente** — API, OpenAPI e testes escritos. Verificar anos duplicados antes de aplicar a migration `20261225230000_unique_class_group_school_year`. Validar lint, tipos, testes unitários, integração e E2E, incluindo concorrência, contagens e a virada de ano em Recife.
+  - **Validação pendente** — API, OpenAPI e testes escritos. Verificar anos duplicados antes de aplicar a migration `20261225230000_unique_class_group_school_year`. Validar lint, tipos, testes de domínio, integração e E2E, incluindo concorrência, contagens e a virada de ano em Recife.
 
 - [ ] **[FE] Organizar turmas por ano** · `08F` · Fácil
   - **O que fazer** — Exibir uma turma noturna por ano, com busca por ano ou disciplina e sem filtros adicionais. Solicitar apenas o ano no cadastro.
@@ -176,7 +176,7 @@ O plano separa aprovação e matrícula. Confirmar D13 antes do par 10.
   - **O que fazer** — Listar docentes ativos, consultar a grade, atribuir uma disciplina à turma e trocar o professor responsável preservando o vínculo (RN-29).
   - **Por quê** — Definir o alcance das permissões docentes.
   - **Entregável** — Um professor pode lecionar várias disciplinas. A mesma disciplina não se repete na grade anual.
-  - **Validação pendente** — API, OpenAPI e testes escritos. Validar lint, tipos, testes unitários, integração e E2E, incluindo concorrência, permissões, consulta de turmas encerradas e preservação de listas e materiais ao trocar professor.
+  - **Validação pendente** — API, OpenAPI e testes escritos. Validar lint, tipos, testes de domínio, integração e E2E, incluindo concorrência, permissões, consulta de turmas encerradas e preservação de listas e materiais ao trocar professor.
 
 - [ ] **[FE] Montar grade da turma** · `09F` · Média
   - **O que fazer** — Selecionar disciplina e professor por vínculo.

@@ -160,16 +160,9 @@ Executar a partir da raiz do repositório.
 | Corrigir lint | `npm run lint:fix -w apps/api` |
 | Typecheck | `npm run typecheck` |
 | Formatar | `npm run format -w apps/api` |
-| Testes | `npm test -w apps/api` |
-| Testes de integração dos repositórios | `npm run test:integration -w apps/api` |
-
-Para rodar os testes de integração, use um banco PostgreSQL separado e defina
-`TEST_DATABASE_URL` com a URL dele. Aplique as migrations nesse banco antes da suíte.
-
-```bash
-(cd apps/api && DATABASE_URL="${TEST_DATABASE_URL:?Defina a URL do banco de testes}" npx prisma migrate deploy --config prisma7.config.ts) &&
-  npm run test:integration -w apps/api
-```
+| Testes sem banco | `npm test -w apps/api` |
+| Subir o PostgreSQL de testes | `docker compose up -d --wait db-test` |
+| Integração e E2E com banco | `npm run test:integration -w apps/api` |
 
 ### Cadastrar um coordenador
 
@@ -214,12 +207,20 @@ Decisões de modelagem que valem destacar:
 
 ## Testes
 
-- **Casos de uso:** testes unitários com repositórios em memória, sem banco.
-- **Repositórios:** testes de integração contra PostgreSQL real (Docker), em planejamento (T1.7c).
+Os testes sem banco cobrem o domínio, os serviços de segurança e a camada HTTP.
 
 ```bash
 npm test -w apps/api
 ```
+
+Os testes de integração dos casos de uso e os E2E dos endpoints verificam a persistência com Prisma e PostgreSQL. Os cenários de consulta, aprovação e rejeição de candidaturas fazem parte dessa suíte.
+
+```bash
+docker compose up -d --wait db-test
+npm run test:integration -w apps/api
+```
+
+O Jest executa os arquivos `*.integration.spec.ts` em série. O [setup de integração](apps/api/src/test/setup-sql-tests.cjs) configura a conexão com `127.0.0.1:5433`, recria o banco `trilha_test` e aplica as migrations antes de cada suíte. Ele limpa as tabelas entre os testes e apaga o banco ao final de cada suíte. Use essa instância apenas para dados descartáveis.
 
 ## Documentação do projeto
 
