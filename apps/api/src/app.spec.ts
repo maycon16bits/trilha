@@ -2,7 +2,7 @@ import { getFromContainer } from "routing-controllers";
 import request from "supertest";
 import { createApp } from "./app";
 import { AuthenticateUserUseCase } from "./application/identity/auth/authenticate-user.use-case";
-import { AuthController } from "./http/controllers/auth.controller";
+import { AuthController } from "./http/controllers/auth/auth.controller";
 
 describe("GET /health", () => {
   const queryRaw = jest.fn();
