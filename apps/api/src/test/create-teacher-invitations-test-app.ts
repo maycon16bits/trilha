@@ -1,22 +1,12 @@
-import { randomBytes, randomUUID } from "node:crypto";
-import request from "supertest";
-import { createPrismaApp } from "../create-prisma-app";
+import { randomUUID } from "node:crypto";
 import { UserRole, UserStatus } from "../domain/identity/enums";
-import { createPrismaClient } from "../infrastructure/database/prisma";
-import { CryptoService } from "../infrastructure/security/crypto.service";
-import { InvitationTokenCipherService } from "../infrastructure/security/invitation-token-cipher.service";
-import { JwtAccessTokenService } from "../infrastructure/security/jwt-access-token.service";
+import { bearerHeaders, expectResponse, type IssuedInvitation } from "./make-request";
+import { cipher, crypto, prisma, tokens } from "./integration-api";
 
 export const teacherRoute = "/teacher-invitations";
 export const contacts = { email: "teacher@example.com", phone: "81988888888" };
 
 export function createTeacherInvitationsTestApp() {
-  if (!process.env.TEST_DATABASE_URL) throw new Error("TEST_DATABASE_URL não foi configurada");
-  const prisma = createPrismaClient(process.env.TEST_DATABASE_URL);
-  const tokens = new JwtAccessTokenService(randomBytes(32));
-  const cipher = new InvitationTokenCipherService("test", new Map([["test", randomBytes(32)]]));
-  const crypto = new CryptoService();
-  let app: ReturnType<typeof createPrismaApp>;
   let coordinator: Awaited<ReturnType<typeof actor>>;
 
   async function actor(role = UserRole.COORDINATOR, status = UserStatus.ACTIVE, withProfile = true) {
@@ -35,33 +25,24 @@ export function createTeacherInvitationsTestApp() {
   }
 
   beforeEach(async () => {
-    app = createPrismaApp(prisma, tokens, cipher, crypto);
     coordinator = await actor();
   });
 
-  afterAll(async () => {
-    await prisma.$disconnect();
-  });
-
   function get(path: string) {
-    return request(app).get(path).auth(coordinator.jwt, { type: "bearer" });
+    return { method: "get", path, headers: bearerHeaders(coordinator.jwt) } as const;
   }
 
   function post(path: string) {
-    return request(app).post(path).auth(coordinator.jwt, { type: "bearer" });
+    return { method: "post", path, headers: bearerHeaders(coordinator.jwt) } as const;
   }
 
   function lookup(token: string) {
-    return request(app)
-      .post(teacherRoute + "/contacts")
-      .send({ token });
+    return { method: "post", path: teacherRoute + "/contacts", body: { token } } as const;
   }
 
   async function issue(email = contacts.email, route = teacherRoute) {
-    const { body } = await post(route)
-      .send({ ...contacts, email })
-      .expect(201);
-    const { invitationId: id, token, expiresAt } = body as { invitationId: string; token: string; expiresAt: string };
+    const { body } = await expectResponse<IssuedInvitation>({ ...post(route), body: { ...contacts, email } }, 201);
+    const { invitationId: id, token, expiresAt } = body;
     return { id, token, expiresAt, path: route + "/" + id };
   }
 
@@ -69,7 +50,7 @@ export function createTeacherInvitationsTestApp() {
     const invitation = await issue();
     const where = { id: invitation.id };
     if (state === "revoked") {
-      await post(invitation.path + "/revoke").expect(200);
+      await expectResponse(post(invitation.path + "/revoke"), 200);
     } else if (state === "expired") {
       const now = Date.now();
       await prisma.invitation.update({
@@ -98,7 +79,9 @@ export function createTeacherInvitationsTestApp() {
 
   return {
     prisma,
-    tokens,
+    get tokens() {
+      return tokens;
+    },
     crypto,
     cipher,
     actor,
@@ -107,9 +90,6 @@ export function createTeacherInvitationsTestApp() {
     lookup,
     issue,
     seed,
-    get app() {
-      return app;
-    },
     get coordinator() {
       return coordinator;
     },

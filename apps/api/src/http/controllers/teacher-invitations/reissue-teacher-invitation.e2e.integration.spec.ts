@@ -4,18 +4,18 @@ import {
   createTeacherInvitationsTestApp,
   teacherRoute,
 } from "../../../test/create-teacher-invitations-test-app";
+import { expectResponse, makeRequest, type ApiError, type IssuedInvitation } from "../../../test/make-request";
 
 describe("POST /teacher-invitations/:invitationId/reissue (Prisma)", () => {
   const f = createTeacherInvitationsTestApp();
 
   it("revokes the old token and issues one recoverable invitation for the same teacher", async () => {
     const { id, path, token } = await f.seed("legacy");
-    const details = await f.get(path).expect(200);
+    const details = await expectResponse(f.get(path), 200);
     expect(details.body).toMatchObject({ status: "OPEN", linkStatus: "UNRECOVERABLE", token: null });
-    const { body } = await f
-      .post(path + "/reissue")
-      .expect(201)
-      .expect("Cache-Control", "no-store");
+    const { body } = await expectResponse<IssuedInvitation>(f.post(path + "/reissue"), 201, {
+      headers: { "Cache-Control": "no-store" },
+    });
     expect(body.invitationId).not.toBe(id);
     expect(body.token).not.toBe(token);
     const previous = await f.prisma.invitation.findUniqueOrThrow({ where: { id } });
@@ -28,17 +28,17 @@ describe("POST /teacher-invitations/:invitationId/reissue (Prisma)", () => {
       tokenHash: f.crypto.hashToken(body.token),
       invitedBy: f.coordinator.id,
     });
-    await f.lookup(token).expect(400);
-    await f.lookup(body.token).expect(200, contacts);
-    const next = await f.get(teacherRoute + "/" + body.invitationId).expect(200);
+    await expectResponse(f.lookup(token), 400);
+    await expectResponse(f.lookup(body.token), 200, { body: contacts });
+    const next = await expectResponse(f.get(teacherRoute + "/" + body.invitationId), 200);
     expect(next.body).toMatchObject({ linkStatus: "AVAILABLE", token: body.token, expiresAt: body.expiresAt });
   });
 
   it("does not replace an available link", async () => {
     const { path, token } = await f.issue();
-    const response = await f.post(path + "/reissue").expect(409);
+    const response = await expectResponse<ApiError>(f.post(path + "/reissue"), 409);
     expect(response.body.error.code).toBe("INVITATION_LINK_AVAILABLE");
-    await f.lookup(token).expect(200, contacts);
+    await expectResponse(f.lookup(token), 200, { body: contacts });
     expect(await f.prisma.invitation.count()).toBe(1);
   });
 
@@ -48,7 +48,7 @@ describe("POST /teacher-invitations/:invitationId/reissue (Prisma)", () => {
     ["revoked", 410],
   ] as const)("rejects a %s invitation", async (state, status) => {
     const { path } = await f.seed(state);
-    await f.post(path + "/reissue").expect(status);
+    await expectResponse(f.post(path + "/reissue"), status);
     expect(await f.prisma.invitation.count()).toBe(1);
   });
 
@@ -57,19 +57,19 @@ describe("POST /teacher-invitations/:invitationId/reissue (Prisma)", () => {
     const before = await f.prisma.invitation.findUniqueOrThrow({ where: { id } });
     const generate = jest.spyOn(f.crypto, "generateToken").mockReturnValueOnce(token);
     try {
-      const response = await f.post(path + "/reissue").expect(409);
+      const response = await expectResponse<ApiError>(f.post(path + "/reissue"), 409);
       expect(response.body.error.code).toBe("INVITATION_ALREADY_EXISTS");
     } finally {
       generate.mockRestore();
     }
     expect(await f.prisma.invitation.findUniqueOrThrow({ where: { id } })).toEqual(before);
     expect(await f.prisma.invitation.count()).toBe(1);
-    await f.lookup(token).expect(200, contacts);
+    await expectResponse(f.lookup(token), 200, { body: contacts });
   });
 
   it("allows only one concurrent reissue", async () => {
     const { path } = await f.seed("legacy");
-    const results = await Promise.all([f.post(path + "/reissue"), f.post(path + "/reissue")]);
+    const results = await Promise.all([makeRequest(f.post(path + "/reissue")), makeRequest(f.post(path + "/reissue"))]);
     expect(results.filter((response) => response.status === 201)).toHaveLength(1);
     expect([409, 410]).toContain(results.find((response) => response.status !== 201)?.status);
     expect(await f.prisma.invitation.count({ where: { email: contacts.email, revokedAt: null } })).toBe(1);
