@@ -8,7 +8,7 @@ describe("GET /health", () => {
   const queryRaw = jest.fn();
   const app = createApp({ prisma: { $queryRaw: queryRaw } as never });
 
-  it("retorna 200 quando o banco responde", async () => {
+  it("returns 200 when the database responds", async () => {
     queryRaw.mockResolvedValue([{ "?column?": 1 }]);
 
     const res = await request(app).get("/health");
@@ -17,7 +17,7 @@ describe("GET /health", () => {
     expect(res.body).toEqual({ status: "ok", database: "up" });
   });
 
-  it("retorna 503 quando o banco falha", async () => {
+  it("returns 503 when the database query fails", async () => {
     queryRaw.mockRejectedValue(new Error("db down"));
 
     const res = await request(app).get("/health");

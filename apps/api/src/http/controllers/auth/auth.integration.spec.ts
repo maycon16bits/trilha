@@ -35,7 +35,7 @@ describe("POST /auth/login", () => {
     await expectResponse({ method: "post", path: "/auth/logout", headers: { Authorization: authorization } }, 401);
   });
 
-  it("retorna um JWT assinado com o ID e a role persistidos", async () => {
+  it("returns a signed JWT with the stored user ID and role", async () => {
     const user = await addUser(UserRole.COORDINATOR);
     const response = await expectResponse<{ accessToken: string }>(
       { method: "post", path: "/auth/login", body: { ...credentials, email: ` ${credentials.email.toUpperCase()} ` } },
@@ -54,7 +54,7 @@ describe("POST /auth/login", () => {
     });
   });
 
-  it("retorna o mesmo 401 para senha incorreta, e-mail desconhecido e conta inativa", async () => {
+  it("returns the same 401 response for a wrong password, an unknown email or an inactive account", async () => {
     const user = await addUser();
     const wrongPassword = await expectResponse<ApiError>(
       { method: "post", path: "/auth/login", body: { ...credentials, password: "incorreta" } },
@@ -75,10 +75,10 @@ describe("POST /auth/login", () => {
   });
 
   it.each([
-    ["e-mail inválido", { ...credentials, email: "inválido" }],
-    ["senha ausente", { email: credentials.email }],
-    ["role fornecida no corpo", { ...credentials, role: UserRole.COORDINATOR }],
-  ])("retorna 400 para %s", async (_case, body) => {
+    ["an invalid email address", { ...credentials, email: "inválido" }],
+    ["a missing password", { email: credentials.email }],
+    ["a role supplied in the request body", { ...credentials, role: UserRole.COORDINATOR }],
+  ])("returns 400 for %s", async (_case, body) => {
     const response = await expectResponse<ApiError>({ method: "post", path: "/auth/login", body }, 400);
 
     expect(response.body).toMatchObject({ error: { code: "VALIDATION_ERROR" } });

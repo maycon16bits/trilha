@@ -40,13 +40,13 @@ class TestController {
   }
 }
 
-describe("tratamento global de erros", () => {
+describe("ErrorHandlerMiddleware", () => {
   const app = createApp({
     prisma: { $queryRaw: jest.fn() } as never,
     controllers: [TestController],
   });
 
-  it("subclasse de erro vira o status e o code dela", async () => {
+  it("returns the HTTP status and error code defined by an error subclass", async () => {
     const res = await request(app).get("/test/conflict");
 
     expect(res.status).toBe(409);
@@ -55,7 +55,7 @@ describe("tratamento global de erros", () => {
     });
   });
 
-  it("erro genérico com code próprio funciona sem mexer no handler", async () => {
+  it("preserves the custom error code of an UnauthorizedError", async () => {
     const res = await request(app).get("/test/unauthorized");
 
     expect(res.status).toBe(401);
@@ -64,7 +64,7 @@ describe("tratamento global de erros", () => {
     });
   });
 
-  it("DTO inválido devolve 400 com os campos errados", async () => {
+  it("returns 400 and lists the invalid DTO fields", async () => {
     const res = await request(app).post("/test/validate").send({ email: "nao-e-email", age: 0 });
 
     expect(res.status).toBe(400);
@@ -74,19 +74,19 @@ describe("tratamento global de erros", () => {
     );
   });
 
-  it("campo fora do DTO é recusado", async () => {
+  it("rejects fields that are not declared in the DTO", async () => {
     const res = await request(app).post("/test/validate").send({ email: "a@b.com", age: 20, role: "COORDINATOR" });
 
     expect(res.status).toBe(400);
   });
 
-  it("DTO válido passa", async () => {
+  it("accepts a valid DTO", async () => {
     const res = await request(app).post("/test/validate").send({ email: "a@b.com", age: 20 });
 
     expect(res.status).toBe(200);
   });
 
-  it("erro inesperado vira 500 sem vazar detalhes", async () => {
+  it("returns 500 for an unexpected error without exposing internal details", async () => {
     const log = jest.spyOn(console, "error").mockImplementation(() => undefined);
 
     const res = await request(app).get("/test/boom");
@@ -100,7 +100,7 @@ describe("tratamento global de erros", () => {
     log.mockRestore();
   });
 
-  it("JSON malformado vira 400", async () => {
+  it("returns 400 for malformed JSON", async () => {
     const res = await request(app).post("/test/validate").set("Content-Type", "application/json").send("{ invalido");
 
     expect(res.status).toBe(400);

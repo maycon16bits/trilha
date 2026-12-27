@@ -24,20 +24,20 @@ describe("AuthenticationMiddleware", () => {
     return { request, next };
   }
 
-  it.each(Object.values(UserRole))("aceita %s sem uma lista de roles", (role) => {
+  it.each(Object.values(UserRole))("allows %s when the route has no role restrictions", (role) => {
     const { request, next } = authenticate(`Bearer ${tokens.sign({ sub, role })}`);
 
     expect(next).toHaveBeenCalledWith();
     expect(request.authenticatedUser).toEqual({ id: sub, role });
   });
 
-  it.each([UserRole.TEACHER, UserRole.COORDINATOR])("aceita %s quando sua role está na lista", (role) => {
+  it.each([UserRole.TEACHER, UserRole.COORDINATOR])("allows %s when the role is on the allowed list", (role) => {
     const { next } = authenticate(`Bearer ${tokens.sign({ sub, role })}`, [UserRole.TEACHER, UserRole.COORDINATOR]);
 
     expect(next).toHaveBeenCalledWith();
   });
 
-  it("retorna 403 para professor em rota exclusiva de coordenadores", () => {
+  it("returns 403 when a teacher accesses a coordinator-only route", () => {
     const { request, next } = authenticate(`Bearer ${tokens.sign({ sub, role: UserRole.TEACHER })}`, [
       UserRole.COORDINATOR,
     ]);
@@ -46,13 +46,16 @@ describe("AuthenticationMiddleware", () => {
     expect(request.authenticatedUser).toBeUndefined();
   });
 
-  it.each([undefined, "Basic dXNlcg==", "Bearer", "Bearer malformado"])("retorna 401 para %s", (header) => {
-    const { next } = authenticate(header);
+  it.each([undefined, "Basic dXNlcg==", "Bearer", "Bearer malformado"])(
+    "returns 401 for a missing or invalid Authorization header (case %#)",
+    (header) => {
+      const { next } = authenticate(header);
 
-    expect(next).toHaveBeenCalledWith(expect.any(UnauthorizedError));
-  });
+      expect(next).toHaveBeenCalledWith(expect.any(UnauthorizedError));
+    },
+  );
 
-  it("retorna 401 para token assinado com outra chave", () => {
+  it("returns 401 for a token signed with a different key", () => {
     const otherTokens = new JwtAccessTokenService(randomBytes(32));
     const { next } = authenticate(`Bearer ${otherTokens.sign({ sub, role: UserRole.COORDINATOR })}`);
 
@@ -69,7 +72,7 @@ describe("AuthenticationMiddleware", () => {
     expect(tokens.verify(second)).toEqual(identity);
   });
 
-  it("retorna 401 para token expirado", () => {
+  it("returns 401 for an expired token", () => {
     const clock = jest.spyOn(Date, "now").mockReturnValue(0);
     const token = tokens.sign({ sub, role: UserRole.STUDENT });
 
@@ -81,7 +84,7 @@ describe("AuthenticationMiddleware", () => {
     }
   });
 
-  it("retorna 401 para token com role desconhecida", () => {
+  it("returns 401 for a token with an unknown role", () => {
     const token = tokens.sign({ sub, role: "ADMIN" as UserRole });
 
     expect(authenticate(`Bearer ${token}`).next).toHaveBeenCalledWith(expect.any(UnauthorizedError));
