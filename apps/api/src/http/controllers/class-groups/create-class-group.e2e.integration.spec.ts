@@ -1,13 +1,15 @@
-import request from "supertest";
 import { UserRole, UserStatus } from "../../../domain/identity/enums";
 import { createClassGroupsTestApp } from "../../../test/create-class-groups-test-app";
+import { bearerHeaders, expectResponse, makeRequest, type ApiError } from "../../../test/make-request";
 
 describe("POST /class-groups (Prisma)", () => {
   const f = createClassGroupsTestApp();
 
   it.each([1000, 2027, 9999])("accepts year %i, returns a usable ID and rejects a retry", async (schoolYear) => {
     const api = await f.coordinator();
-    const { body } = await api.create().send({ schoolYear }).expect(201).expect("Cache-Control", "no-store");
+    const { body } = await expectResponse<{ classGroupId: string }>({ ...api.create(), body: { schoolYear } }, 201, {
+      headers: { "Cache-Control": "no-store" },
+    });
     expect(body).toEqual({
       classGroupId: expect.any(String),
       name: `Pré Universitário - Turma de ${schoolYear}`,
@@ -16,17 +18,17 @@ describe("POST /class-groups (Prisma)", () => {
       closedAt: null,
       createdAt: expect.any(String),
     });
-    const details = await api.view(body.classGroupId).expect(200);
+    const details = await expectResponse(api.view(body.classGroupId), 200);
     expect(details.body).toEqual({ ...body, subjectsCount: 0, studentsCount: 0, isCurrentYear: expect.any(Boolean) });
-    const retry = await api.create().send({ schoolYear }).expect(409);
+    const retry = await expectResponse<ApiError>({ ...api.create(), body: { schoolYear } }, 409);
     expect(retry.body.error.code).toBe("CLASS_GROUP_ALREADY_EXISTS");
     expect(await f.prisma.classGroup.count()).toBe(1);
   });
 
   it("rejects a missing body and a JSON array instead of a single object", async () => {
     const api = await f.coordinator();
-    await api.create().expect(400);
-    await api.create().send([{ schoolYear: 2027 }]).expect(400);
+    await expectResponse(api.create(), 400);
+    await expectResponse({ ...api.create(), body: [{ schoolYear: 2027 }] }, 400);
     expect(await f.prisma.classGroup.count()).toBe(0);
   });
 
@@ -46,7 +48,7 @@ describe("POST /class-groups (Prisma)", () => {
     { schoolYear: 2027, coordinatorId: "other" },
   ])("rejects invalid input %j without persisting a group", async (payload) => {
     const api = await f.coordinator();
-    const { body } = await api.create().send(payload).expect(400);
+    const { body } = await expectResponse<ApiError>({ ...api.create(), body: payload }, 400);
     expect(body.error.code).toBe("VALIDATION_ERROR");
     expect(await f.prisma.classGroup.count()).toBe(0);
   });
@@ -54,17 +56,19 @@ describe("POST /class-groups (Prisma)", () => {
   it("rejects a year reserved by a closed group", async () => {
     const api = await f.coordinator();
     const original = await f.seed(2025, true);
-    const { body } = await api.create().send({ schoolYear: 2025 }).expect(409);
+    const { body } = await expectResponse<ApiError>({ ...api.create(), body: { schoolYear: 2025 } }, 409);
     expect(body.error.code).toBe("CLASS_GROUP_ALREADY_EXISTS");
     expect(await f.prisma.classGroup.findMany()).toEqual([original]);
   });
 
   it("returns one 201 and one 409 for concurrent registrations", async () => {
     const api = await f.coordinator();
-    const create = () => api.create().send({ schoolYear: 2028 });
-    const results = await Promise.all([create(), create()]);
+    const create = () => ({ ...api.create(), body: { schoolYear: 2028 } });
+    const results = await Promise.all([makeRequest(create()), makeRequest(create())]);
     expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
-    expect(results.find((result) => result.status === 409)?.body.error.code).toBe("CLASS_GROUP_ALREADY_EXISTS");
+    expect(results.find((result) => result.status === 409)?.body).toMatchObject({
+      error: { code: "CLASS_GROUP_ALREADY_EXISTS" },
+    });
     expect(await f.prisma.classGroup.count({ where: { schoolYear: 2028 } })).toBe(1);
   });
 
@@ -74,16 +78,16 @@ describe("POST /class-groups (Prisma)", () => {
     const student = await f.tokenFor(UserRole.STUDENT);
     const inactive = await f.tokenFor(UserRole.COORDINATOR, UserStatus.INACTIVE);
     const routes = [
-      () => request(f.app).post("/class-groups").send({ schoolYear: 2027 }),
-      () => request(f.app).get("/class-groups"),
-      () => request(f.app).get("/class-groups/" + group.id),
+      () => ({ method: "post", path: "/class-groups", body: { schoolYear: 2027 } }) as const,
+      () => ({ method: "get", path: "/class-groups" }) as const,
+      () => ({ method: "get", path: "/class-groups/" + group.id }) as const,
     ];
     for (const route of routes) {
-      await route().expect(401);
-      await route().auth("invalid", { type: "bearer" }).expect(401);
-      await route().auth(inactive, { type: "bearer" }).expect(401);
-      await route().auth(teacher, { type: "bearer" }).expect(403);
-      await route().auth(student, { type: "bearer" }).expect(403);
+      await expectResponse(route(), 401);
+      await expectResponse({ ...route(), headers: bearerHeaders("invalid") }, 401);
+      await expectResponse({ ...route(), headers: bearerHeaders(inactive) }, 401);
+      await expectResponse({ ...route(), headers: bearerHeaders(teacher) }, 403);
+      await expectResponse({ ...route(), headers: bearerHeaders(student) }, 403);
     }
     expect(await f.prisma.classGroup.findMany()).toEqual([group]);
   });

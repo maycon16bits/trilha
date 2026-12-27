@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { UserStatus } from "../../../domain/identity/enums";
 import { createClassSubjectsTestApp } from "../../../test/create-class-subjects-test-app";
+import { expectResponse, type ApiError } from "../../../test/make-request";
 
 describe("PATCH /class-groups/:classGroupId/subjects/:classSubjectId (Prisma)", () => {
   const f = createClassSubjectsTestApp();
@@ -10,13 +11,13 @@ describe("PATCH /class-groups/:classGroupId/subjects/:classSubjectId (Prisma)", 
     const { group, assign, course } = await f.setupGroup();
     const link = await assign();
     const next = await f.teacher("Bruna");
-    const change = () => api.change(group.id, link.id).send({ teacherId: next.id });
+    const change = () => ({ ...api.change(group.id, link.id), body: { teacherId: next.id } });
     const expected = { classSubjectId: link.id, classGroupId: group.id, subjectId: course.id, teacherId: next.id };
-    await change().expect(200, expected);
-    await change().expect(200, expected);
-    const { body } = await api.list(group.id).expect(200);
+    await expectResponse(change(), 200, { body: expected });
+    await expectResponse(change(), 200, { body: expected });
+    const { body } = await expectResponse<{ items: { teacher: unknown }[] }>(api.list(group.id), 200);
     expect(body.items).toHaveLength(1);
-    expect(body.items[0].teacher).toEqual({ teacherId: next.id, name: next.name, status: "ACTIVE" });
+    expect(body.items[0]?.teacher).toEqual({ teacherId: next.id, name: next.name, status: "ACTIVE" });
     expect(await f.prisma.classSubject.findMany()).toEqual([{ ...link, teacherId: next.id }]);
   });
 
@@ -29,13 +30,16 @@ describe("PATCH /class-groups/:classGroupId/subjects/:classSubjectId (Prisma)", 
     const inactive = await f.teacher("Inativo", UserStatus.INACTIVE);
     const payload = { teacherId: next.id };
     for (const invalid of [{}, { teacherId: null }, { teacherId: "invalid" }, { ...payload, subjectId: course.id }]) {
-      await api.change(group.id, link.id).send(invalid).expect(400);
+      await expectResponse({ ...api.change(group.id, link.id), body: invalid }, 400);
     }
-    await api.change(group.id, "invalid").send(payload).expect(400);
-    await api.change(group.id, randomUUID()).send(payload).expect(404);
-    const missing = await api.change(other.id, link.id).send(payload).expect(404);
+    await expectResponse({ ...api.change(group.id, "invalid"), body: payload }, 400);
+    await expectResponse({ ...api.change(group.id, randomUUID()), body: payload }, 404);
+    const missing = await expectResponse<ApiError>({ ...api.change(other.id, link.id), body: payload }, 404);
     expect(missing.body.error.code).toBe("CLASS_SUBJECT_NOT_FOUND");
-    const unavailable = await api.change(group.id, link.id).send({ teacherId: inactive.id }).expect(409);
+    const unavailable = await expectResponse<ApiError>(
+      { ...api.change(group.id, link.id), body: { teacherId: inactive.id } },
+      409,
+    );
     expect(unavailable.body.error.code).toBe("TEACHER_UNAVAILABLE");
     expect(await f.prisma.classSubject.findMany()).toEqual([link]);
   });
@@ -45,7 +49,10 @@ describe("PATCH /class-groups/:classGroupId/subjects/:classSubjectId (Prisma)", 
     const { group, assign } = await f.setupGroup(true);
     const link = await assign();
     const next = await f.teacher();
-    const { body } = await api.change(group.id, link.id).send({ teacherId: next.id }).expect(409);
+    const { body } = await expectResponse<ApiError>(
+      { ...api.change(group.id, link.id), body: { teacherId: next.id } },
+      409,
+    );
     expect(body.error.code).toBe("CLASS_GROUP_CLOSED");
     expect(await f.prisma.classSubject.findMany()).toEqual([link]);
   });

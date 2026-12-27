@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createSubjectsTestApp } from "../../../test/create-subjects-test-app";
 import { linkSubject } from "../../../test/subject-links";
+import { expectResponse, type ApiError } from "../../../test/make-request";
 
 describe("PATCH /subjects/:subjectId (Prisma)", () => {
   const f = createSubjectsTestApp();
@@ -22,9 +23,9 @@ describe("PATCH /subjects/:subjectId (Prisma)", () => {
         },
       });
     const before = await links();
-    const { body } = await f.patch(subjectId).send({ name: "  Matemática Geral " }).expect(200);
+    const { body } = await expectResponse({ ...f.patch(subjectId), body: { name: "  Matemática Geral " } }, 200);
     expect(body).toEqual({ subjectId, name: "Matemática Geral", allowsEssay: true, isActive: true });
-    await f.patch(subjectId).send({ allowsEssay: false }).expect(200);
+    await expectResponse({ ...f.patch(subjectId), body: { allowsEssay: false } }, 200);
     expect(await links()).toEqual(before);
     expect(await f.prisma.subject.findUnique({ where: { id: subjectId } })).toMatchObject({
       name: "Matemática Geral",
@@ -35,8 +36,11 @@ describe("PATCH /subjects/:subjectId (Prisma)", () => {
   it("accepts its own normalized name but refuses another subject's name", async () => {
     const subject = await f.seed();
     await f.seed("Física");
-    await f.patch(subject.id).send({ name: "MATEMÁTICA" }).expect(200);
-    const { body } = await f.patch(subject.id).send({ name: "fisica", allowsEssay: true }).expect(409);
+    await expectResponse({ ...f.patch(subject.id), body: { name: "MATEMÁTICA" } }, 200);
+    const { body } = await expectResponse<ApiError>(
+      { ...f.patch(subject.id), body: { name: "fisica", allowsEssay: true } },
+      409,
+    );
     expect(body.error.code).toBe("SUBJECT_ALREADY_EXISTS");
     expect(await f.prisma.subject.findUnique({ where: { id: subject.id } })).toMatchObject({
       name: "MATEMÁTICA",
@@ -48,14 +52,14 @@ describe("PATCH /subjects/:subjectId (Prisma)", () => {
     "rejects invalid changes %j",
     async (changes) => {
       const subject = await f.seed();
-      await f.patch(subject.id).send(changes).expect(400);
+      await expectResponse({ ...f.patch(subject.id), body: changes }, 400);
       expect(await f.prisma.subject.findUnique({ where: { id: subject.id } })).toEqual(subject);
     },
   );
 
   it("distinguishes invalid IDs from missing subjects", async () => {
-    await f.patch("invalid").send({ name: "Biologia" }).expect(400);
-    const { body } = await f.patch(randomUUID()).send({ name: "Biologia" }).expect(404);
+    await expectResponse({ ...f.patch("invalid"), body: { name: "Biologia" } }, 400);
+    const { body } = await expectResponse<ApiError>({ ...f.patch(randomUUID()), body: { name: "Biologia" } }, 404);
     expect(body.error.code).toBe("SUBJECT_NOT_FOUND");
   });
 });

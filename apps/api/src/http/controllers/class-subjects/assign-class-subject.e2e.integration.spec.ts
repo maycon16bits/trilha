@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { UserStatus } from "../../../domain/identity/enums";
 import { createClassSubjectsTestApp } from "../../../test/create-class-subjects-test-app";
+import { expectResponse, makeRequest, type ApiError } from "../../../test/make-request";
 
 describe("POST /class-groups/:classGroupId/subjects (Prisma)", () => {
   const f = createClassSubjectsTestApp();
@@ -9,17 +10,19 @@ describe("POST /class-groups/:classGroupId/subjects (Prisma)", () => {
     const api = await f.gradeApi();
     const { data } = await f.setupGroup();
     const { classGroupId, teacherId, subjectId } = data;
-    const write = () => api.assign(classGroupId).send({ teacherId, subjectId });
-    const responses = await Promise.all([write(), write()]);
+    const write = () => ({ ...api.assign(classGroupId), body: { teacherId, subjectId } });
+    const responses = await Promise.all([makeRequest(write()), makeRequest(write())]);
     expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
     const saved = await f.prisma.classSubject.findFirstOrThrow();
     expect(responses.find(({ status }) => status === 201)?.body).toEqual({ classSubjectId: saved.id, ...data });
-    expect(responses.find(({ status }) => status === 409)?.body.error.code).toBe("CLASS_SUBJECT_ALREADY_EXISTS");
+    expect(responses.find(({ status }) => status === 409)?.body).toMatchObject({
+      error: { code: "CLASS_SUBJECT_ALREADY_EXISTS" },
+    });
     expect(await f.prisma.classSubject.count()).toBe(1);
     const classes = await f.coordinator();
-    const info = await classes.view(classGroupId).expect(200);
+    const info = await expectResponse<{ subjectsCount: number }>(classes.view(classGroupId), 200);
     expect(info.body.subjectsCount).toBe(1);
-    const blocked = await api.deleteSubject(subjectId).expect(409);
+    const blocked = await expectResponse<ApiError>(api.deleteSubject(subjectId), 409);
     expect(blocked.body.error.code).toBe("SUBJECT_IN_USE");
   });
 
@@ -38,8 +41,8 @@ describe("POST /class-groups/:classGroupId/subjects (Prisma)", () => {
       { subjectId, teacherId, coordinatorId: randomUUID() },
       { ...data },
     ];
-    for (const payload of payloads) await api.assign(classGroupId).send(payload).expect(400);
-    await api.assign("invalid").send({ teacherId, subjectId }).expect(400);
+    for (const payload of payloads) await expectResponse({ ...api.assign(classGroupId), body: payload }, 400);
+    await expectResponse({ ...api.assign("invalid"), body: { teacherId, subjectId } }, 400);
     expect(await f.prisma.classSubject.count()).toBe(0);
   });
 
@@ -58,7 +61,10 @@ describe("POST /class-groups/:classGroupId/subjects (Prisma)", () => {
       [classGroupId, subjectId, inactive.id, 409, "TEACHER_UNAVAILABLE"],
     ] as const;
     for (const [id, subject, teacher, status, code] of cases) {
-      const response = await api.assign(id).send({ subjectId: subject, teacherId: teacher }).expect(status);
+      const response = await expectResponse<ApiError>(
+        { ...api.assign(id), body: { subjectId: subject, teacherId: teacher } },
+        status,
+      );
       expect(response.body.error.code).toBe(code);
     }
     expect(await f.prisma.classSubject.count()).toBe(0);

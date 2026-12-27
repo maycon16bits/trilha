@@ -1,14 +1,21 @@
-import request from "supertest";
 import { UserRole, UserStatus } from "../../../domain/identity/enums";
 import { createSubjectsTestApp } from "../../../test/create-subjects-test-app";
+import { bearerHeaders, expectResponse, makeRequest } from "../../../test/make-request";
 
 describe("POST /subjects (Prisma)", () => {
   const f = createSubjectsTestApp();
 
   it("creates active subjects with optional essay permission", async () => {
-    const { body } = await f.post().send({ name: "  Matemática " }).expect(201).expect("Cache-Control", "no-store");
+    const { body } = await expectResponse<{ subjectId: string }>(
+      { ...f.post(), body: { name: "  Matemática " } },
+      201,
+      { headers: { "Cache-Control": "no-store" } },
+    );
     expect(body).toEqual({ subjectId: expect.any(String), name: "Matemática", allowsEssay: false, isActive: true });
-    const result = await f.post().send({ name: "Redação", allowsEssay: true }).expect(201);
+    const result = await expectResponse<{ subjectId: string }>(
+      { ...f.post(), body: { name: "Redação", allowsEssay: true } },
+      201,
+    );
     const saved = await f.prisma.subject.findUnique({ where: { id: result.body.subjectId } });
     expect(saved).toMatchObject({ name: "Redação", allowsEssay: true, isActive: true });
   });
@@ -23,14 +30,19 @@ describe("POST /subjects (Prisma)", () => {
     { name: "Física", coordinatorId: "other" },
     { name: "Física", isActive: false },
   ])("rejects invalid or extra fields %j", async (body) => {
-    await f.post().send(body).expect(400);
+    await expectResponse({ ...f.post(), body }, 400);
     expect(await f.prisma.subject.count()).toBe(0);
   });
 
   it("returns a conflict for equivalent names even on concurrent requests", async () => {
-    const results = await Promise.all([f.post().send({ name: "Física" }), f.post().send({ name: " FISICA " })]);
+    const results = await Promise.all([
+      makeRequest({ ...f.post(), body: { name: "Física" } }),
+      makeRequest({ ...f.post(), body: { name: " FISICA " } }),
+    ]);
     expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
-    expect(results.find((result) => result.status === 409)?.body.error.code).toBe("SUBJECT_ALREADY_EXISTS");
+    expect(results.find((result) => result.status === 409)?.body).toMatchObject({
+      error: { code: "SUBJECT_ALREADY_EXISTS" },
+    });
     expect(await f.prisma.subject.count()).toBe(1);
   });
 
@@ -41,18 +53,18 @@ describe("POST /subjects (Prisma)", () => {
     const teacher = await f.actor(UserRole.TEACHER);
     const inactive = await f.actor(UserRole.COORDINATOR, UserStatus.INACTIVE);
     const routes = [
-      () => request(f.app).post("/subjects").send({ name: "Física" }),
-      () => request(f.app).get("/subjects"),
-      () => request(f.app).patch(path).send({ allowsEssay: true }),
-      () => request(f.app).delete(path),
+      () => ({ method: "post", path: "/subjects", body: { name: "Física" } }) as const,
+      () => ({ method: "get", path: "/subjects" }) as const,
+      () => ({ method: "patch", path, body: { allowsEssay: true } }) as const,
+      () => ({ method: "delete", path }) as const,
     ];
 
     for (const route of routes) {
-      await route().expect(401);
-      await route().auth("invalid", { type: "bearer" }).expect(401);
-      await route().auth(student, { type: "bearer" }).expect(403);
-      await route().auth(teacher, { type: "bearer" }).expect(403);
-      await route().auth(inactive, { type: "bearer" }).expect(401);
+      await expectResponse(route(), 401);
+      await expectResponse({ ...route(), headers: bearerHeaders("invalid") }, 401);
+      await expectResponse({ ...route(), headers: bearerHeaders(student) }, 403);
+      await expectResponse({ ...route(), headers: bearerHeaders(teacher) }, 403);
+      await expectResponse({ ...route(), headers: bearerHeaders(inactive) }, 401);
     }
     expect(await f.prisma.subject.findMany()).toEqual([subject]);
   });

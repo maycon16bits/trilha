@@ -1,12 +1,13 @@
 import { createClassGroupsTestApp } from "../../../test/create-class-groups-test-app";
+import { expectResponse, type ApiError } from "../../../test/make-request";
 
 describe("GET /class-groups (Prisma)", () => {
   const f = createClassGroupsTestApp();
 
   it("returns an empty list and rejects repeated search values", async () => {
     const api = await f.coordinator();
-    await api.list().expect(200, { items: [] });
-    const { body } = await api.list().query({ search: ["2026", "2027"] }).expect(400);
+    await expectResponse(api.list(), 200, { body: { items: [] } });
+    const { body } = await expectResponse<ApiError>({ ...api.list(), query: { search: ["2026", "2027"] } }, 400);
     expect(body.error.code).toBe("BAD_REQUEST");
   });
 
@@ -17,7 +18,9 @@ describe("GET /class-groups (Prisma)", () => {
     await f.assign(past.id, "Português", "Português Instrumental");
     await f.enroll(past.id);
     await f.enroll(past.id, "WITHDRAWN");
-    const { body } = await api.list().expect(200).expect("Cache-Control", "no-store");
+    const { body } = await expectResponse<{ items: unknown[] }>(api.list(), 200, {
+      headers: { "Cache-Control": "no-store" },
+    });
     expect(body.items).toEqual([
       expect.objectContaining({ classGroupId: next.id, status: "ACTIVE", subjectsCount: 0, studentsCount: 0 }),
       {
@@ -32,9 +35,9 @@ describe("GET /class-groups (Prisma)", () => {
       },
     ]);
     for (const search of ["2025", " PORTUGUES "]) {
-      await api.list().query({ search }).expect(200, { items: [body.items[1]] });
+      await expectResponse({ ...api.list(), query: { search } }, 200, { body: { items: [body.items[1]] } });
     }
-    await api.list().query({ search: "   " }).expect(200, body);
-    await api.list().query({ search: "Matemática" }).expect(200, { items: [] });
+    await expectResponse({ ...api.list(), query: { search: "   " } }, 200, { body });
+    await expectResponse({ ...api.list(), query: { search: "Matemática" } }, 200, { body: { items: [] } });
   });
 });

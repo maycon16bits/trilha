@@ -1,16 +1,10 @@
-import { randomBytes } from "node:crypto";
-import request from "supertest";
-import { createPrismaApp } from "../create-prisma-app";
 import { UserRole, UserStatus } from "../domain/identity/enums";
-import { InvitationTokenCipherService } from "../infrastructure/security/invitation-token-cipher.service";
-import { JwtAccessTokenService } from "../infrastructure/security/jwt-access-token.service";
 import { classGroupDatabaseFixture } from "./class-group-database-fixture";
+import { bearerHeaders } from "./make-request";
+import { tokens } from "./integration-api";
 
 export function createClassGroupsTestApp() {
   const fixture = classGroupDatabaseFixture();
-  const tokens = new JwtAccessTokenService(randomBytes(32));
-  const cipher = new InvitationTokenCipherService("test", new Map([["test", randomBytes(32)]]));
-  const app = createPrismaApp(fixture.prisma, tokens, cipher);
 
   async function tokenFor(role: UserRole, status = UserStatus.ACTIVE) {
     const user = await fixture.actor(role, status);
@@ -20,11 +14,11 @@ export function createClassGroupsTestApp() {
   async function coordinator() {
     const jwt = await tokenFor(UserRole.COORDINATOR);
     return {
-      create: () => request(app).post("/class-groups").auth(jwt, { type: "bearer" }),
-      list: () => request(app).get("/class-groups").auth(jwt, { type: "bearer" }),
-      view: (id: string) => request(app).get("/class-groups/" + id).auth(jwt, { type: "bearer" }),
+      create: () => ({ method: "post", path: "/class-groups", headers: bearerHeaders(jwt) }) as const,
+      list: () => ({ method: "get", path: "/class-groups", headers: bearerHeaders(jwt) }) as const,
+      view: (id: string) => ({ method: "get", path: "/class-groups/" + id, headers: bearerHeaders(jwt) }) as const,
     };
   }
 
-  return { ...fixture, app, tokenFor, coordinator };
+  return { ...fixture, tokenFor, coordinator };
 }
