@@ -1,51 +1,21 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import request from "supertest";
-import {
-  RequestStudentApplicationCorrectionUseCase,
-  ViewStudentApplicationUseCase,
-} from "../../../application/identity/student";
 import { Student } from "../../../domain/identity/entities/student.entity";
 import { User } from "../../../domain/identity/entities/user.entity";
 import { ApprovalStatus, EducationLevel, SchoolSituation, UserRole } from "../../../domain/identity/enums";
-import { createPrismaClient } from "../../../infrastructure/database/prisma";
-import { PrismaStudentApplicationCorrectionRepository } from "../../../infrastructure/database/repositories/prisma-student-application-correction.repository";
 import { PrismaStudentRepository } from "../../../infrastructure/database/repositories/prisma-student.repository";
 import { PrismaUserRepository } from "../../../infrastructure/database/repositories/prisma-user.repository";
-import { JwtAccessTokenService } from "../../../infrastructure/security/jwt-access-token.service";
-import { createStudentApplicationsTestApp } from "../../../test/create-student-applications-test-app";
+import { expectResponse } from "../../../test/make-request";
+import { prisma, tokens } from "../../../test/integration-api";
 
 describe("Student application correction details", () => {
-  const tokens = new JwtAccessTokenService(randomBytes(32));
   const fields = ["schoolName", "emergencyContact.phone"];
   const reason = "Confira a escola e o telefone de emergência.";
-  let prisma: ReturnType<typeof createPrismaClient>;
-  let app: ReturnType<typeof createStudentApplicationsTestApp>;
-  let users: PrismaUserRepository;
-  let students: PrismaStudentRepository;
+  const users = new PrismaUserRepository(prisma);
+  const students = new PrismaStudentRepository(prisma);
   let studentId: string;
   let coordinatorId: string;
   let authorization: string;
   let route: string;
-
-  beforeAll(() => {
-    const url = process.env.TEST_DATABASE_URL;
-    if (!url) throw new Error("TEST_DATABASE_URL não foi configurada");
-    prisma = createPrismaClient(url);
-    users = new PrismaUserRepository(prisma);
-    students = new PrismaStudentRepository(prisma);
-    const corrections = new PrismaStudentApplicationCorrectionRepository(prisma);
-    app = createStudentApplicationsTestApp({
-      prisma,
-      accessTokenVerifier: tokens,
-      services: [
-        {
-          id: RequestStudentApplicationCorrectionUseCase,
-          value: new RequestStudentApplicationCorrectionUseCase(users, students, corrections),
-        },
-        { id: ViewStudentApplicationUseCase, value: new ViewStudentApplicationUseCase(users, students, corrections) },
-      ],
-    });
-  });
 
   async function createAccount(role: UserRole) {
     const user = User.create(
@@ -84,19 +54,20 @@ describe("Student application correction details", () => {
     );
   });
 
-  afterAll(async () => {
-    await prisma?.$disconnect();
-  });
-
   function details() {
-    return request(app).get(route).set("Authorization", authorization).expect(200);
+    return expectResponse<{ student: { approvalStatus: string }; correction: unknown }>(
+      { method: "get", path: route, headers: { Authorization: authorization } },
+      200,
+    );
   }
 
   function requestCorrection(body: object) {
-    return request(app)
-      .post(route + "/request-correction")
-      .set("Authorization", authorization)
-      .send(body);
+    return {
+      method: "post",
+      path: route + "/request-correction",
+      headers: { Authorization: authorization },
+      body,
+    } as const;
   }
 
   it("returns null before any request and preserves completed requests created without a reason", async () => {
@@ -139,12 +110,15 @@ describe("Student application correction details", () => {
         expiresAt: new Date(Date.now() + 60000),
       },
     });
-    const { body } = await requestCorrection({ fields, reason: "  " + reason + "  " }).expect(201);
+    const { body } = await expectResponse<{ correctionRequestId: string; expiresAt: string }>(
+      requestCorrection({ fields, reason: "  " + reason + "  " }),
+      201,
+    );
     const stored = await prisma.studentApplicationCorrection.findUniqueOrThrow({
       where: { id: body.correctionRequestId },
     });
     expect(stored).toMatchObject({ studentId, coordinatorId, fields, reason });
-    await requestCorrection({ fields, reason: "Outro motivo" }).expect(409);
+    await expectResponse(requestCorrection({ fields, reason: "Outro motivo" }), 409);
     const response = await details();
     expect(response.body.student.approvalStatus).toBe(ApprovalStatus.CORRECTION_REQUESTED);
     expect(response.body.correction).toEqual({
@@ -160,7 +134,7 @@ describe("Student application correction details", () => {
   it.each([undefined, null, "   ", 42])(
     "rejects invalid reason %p without changing the pending application",
     async (invalid) => {
-      await requestCorrection({ fields, reason: invalid }).expect(400);
+      await expectResponse(requestCorrection({ fields, reason: invalid }), 400);
       const response = await details();
       expect(response.body.correction).toBeNull();
       expect(response.body.student.approvalStatus).toBe(ApprovalStatus.PENDING);

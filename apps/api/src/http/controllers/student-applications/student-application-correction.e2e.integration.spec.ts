@@ -1,20 +1,16 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import request from "supertest";
-import {
-  ApproveStudentApplicationUseCase,
-  RequestStudentApplicationCorrectionUseCase,
-  SubmitStudentApplicationCorrectionUseCase,
-  ViewStudentApplicationCorrectionUseCase,
-} from "../../../application/identity/student";
 import { Student } from "../../../domain/identity/entities/student.entity";
 import { User } from "../../../domain/identity/entities/user.entity";
 import { ApprovalStatus, EducationLevel, SchoolSituation, UserRole } from "../../../domain/identity/enums";
-import { createPrismaClient } from "../../../infrastructure/database/prisma";
-import { PrismaStudentApplicationCorrectionRepository } from "../../../infrastructure/database/repositories/prisma-student-application-correction.repository";
 import { PrismaStudentRepository } from "../../../infrastructure/database/repositories/prisma-student.repository";
 import { PrismaUserRepository } from "../../../infrastructure/database/repositories/prisma-user.repository";
-import { JwtAccessTokenService } from "../../../infrastructure/security/jwt-access-token.service";
-import { createStudentApplicationsTestApp } from "../../../test/create-student-applications-test-app";
+import { expectResponse, makeRequest, type ApiError } from "../../../test/make-request";
+import { prisma, tokens } from "../../../test/integration-api";
+
+interface CorrectionForm {
+  correctionRequestId: string;
+  reason: string | null;
+}
 
 describe("Authenticated student application correction", () => {
   const formRoute = "/student-applications/correction/form";
@@ -22,27 +18,14 @@ describe("Authenticated student application correction", () => {
   const fields = ["name", "emergencyContact.phone", "schoolName"];
   const reason = "Confira os dados informados.";
   const changes = { name: "Ana Silva", "emergencyContact.phone": "81977776666", schoolName: "Escola Estadual" };
-  const tokens = new JwtAccessTokenService(randomBytes(32));
-  let prisma: ReturnType<typeof createPrismaClient>;
-  let app: ReturnType<typeof createStudentApplicationsTestApp>;
-  let users: PrismaUserRepository;
-  let students: PrismaStudentRepository;
-  let corrections: PrismaStudentApplicationCorrectionRepository;
+  const users = new PrismaUserRepository(prisma);
+  const students = new PrismaStudentRepository(prisma);
   let coordinator: User;
   let applicant: User;
   let student: Student;
   let coordinatorAuthorization: string;
   let authorization: string;
   let requestRoute: string;
-
-  beforeAll(() => {
-    const url = process.env.TEST_DATABASE_URL;
-    if (!url) throw new Error("TEST_DATABASE_URL não foi configurada");
-    prisma = createPrismaClient(url);
-    users = new PrismaUserRepository(prisma);
-    students = new PrismaStudentRepository(prisma);
-    corrections = new PrismaStudentApplicationCorrectionRepository(prisma);
-  });
 
   async function addAccount(email: string, role = UserRole.STUDENT) {
     const user = User.create(
@@ -75,21 +58,8 @@ describe("Authenticated student application correction", () => {
   }
 
   beforeEach(async () => {
-    const access = { users, students, corrections };
-    app = createStudentApplicationsTestApp({
-      prisma,
-      accessTokenVerifier: tokens,
-      services: [
-        { id: ApproveStudentApplicationUseCase, value: new ApproveStudentApplicationUseCase(users, students) },
-        {
-          id: RequestStudentApplicationCorrectionUseCase,
-          value: new RequestStudentApplicationCorrectionUseCase(users, students, corrections),
-        },
-        { id: ViewStudentApplicationCorrectionUseCase, value: new ViewStudentApplicationCorrectionUseCase(access) },
-        { id: SubmitStudentApplicationCorrectionUseCase, value: new SubmitStudentApplicationCorrectionUseCase(access) },
-      ],
-    });
     coordinator = await addAccount("coordinator@example.com", UserRole.COORDINATOR);
+    await prisma.staffProfile.create({ data: { userId: coordinator.id.toString() } });
     const result = await addApplication("student@example.com");
     applicant = result.user;
     student = result.profile;
@@ -98,30 +68,33 @@ describe("Authenticated student application correction", () => {
     authorization = bearer(applicant);
   });
 
-  afterAll(async () => {
-    await prisma?.$disconnect();
-  });
-
   function ask(body: object = { fields, reason }, auth = coordinatorAuthorization) {
-    return request(app).post(requestRoute).set("Authorization", auth).send(body);
+    return { method: "post", path: requestRoute, headers: { Authorization: auth }, body } as const;
   }
 
   async function createCorrection() {
-    const response = await ask().expect(201);
-    return response.body.correctionRequestId as string;
+    const response = await expectResponse<{ correctionRequestId: string; expiresAt: string }>(ask(), 201);
+    return response.body.correctionRequestId;
   }
 
   function form(auth = authorization) {
-    return request(app).get(formRoute).set("Authorization", auth);
+    return { method: "get", path: formRoute, headers: { Authorization: auth } } as const;
   }
 
   function submit(id: string, patch: object = changes, auth = authorization) {
-    return request(app).post(submitRoute).set("Authorization", auth).send({ correctionRequestId: id, changes: patch });
+    return {
+      method: "post",
+      path: submitRoute,
+      headers: { Authorization: auth },
+      body: { correctionRequestId: id, changes: patch },
+    } as const;
   }
 
   describe("POST /student-applications/:studentId/request-correction", () => {
     it("persists a request without generating a correction token", async () => {
-      const result = await ask().expect(201).expect("Cache-Control", "no-store");
+      const result = await expectResponse<{ correctionRequestId: string; expiresAt: string }>(ask(), 201, {
+        headers: { "Cache-Control": "no-store" },
+      });
       expect(result.body).toEqual({
         correctionRequestId: expect.any(String),
         studentId: applicant.id.toString(),
@@ -143,11 +116,11 @@ describe("Authenticated student application correction", () => {
     });
 
     it("rejects missing JWT, wrong role and inactive coordinators", async () => {
-      await request(app).post(requestRoute).send({ fields, reason }).expect(401);
-      await ask({ fields, reason }, authorization).expect(403);
+      await expectResponse({ method: "post", path: requestRoute, body: { fields, reason } }, 401);
+      await expectResponse(ask({ fields, reason }, authorization), 403);
       coordinator.deactivate(new Date());
       await users.save(coordinator);
-      await ask().expect(401);
+      await expectResponse(ask(), 401);
       expect(await prisma.studentApplicationCorrection.count()).toBe(0);
     });
 
@@ -156,25 +129,29 @@ describe("Authenticated student application correction", () => {
         [randomUUID(), 404],
         ["invalid-id", 400],
       ] as const) {
-        await request(app)
-          .post("/student-applications/" + id + "/request-correction")
-          .set("Authorization", coordinatorAuthorization)
-          .send({ fields, reason })
-          .expect(status);
+        await expectResponse(
+          {
+            method: "post",
+            path: "/student-applications/" + id + "/request-correction",
+            headers: { Authorization: coordinatorAuthorization },
+            body: { fields, reason },
+          },
+          status,
+        );
       }
     });
 
     it.each([{}, { fields }, { fields, reason: " " }, { fields: [], reason }, { fields: ["email"], reason }])(
       "rejects invalid input %j",
       async (body) => {
-        await ask(body).expect(400);
+        await expectResponse(ask(body), 400);
         expect(await prisma.studentApplicationCorrection.count()).toBe(0);
       },
     );
 
     it("rejects duplicate requests for the same pending application", async () => {
       await createCorrection();
-      await ask().expect(409);
+      await expectResponse(ask(), 409);
       expect(await prisma.studentApplicationCorrection.count()).toBe(1);
     });
   });
@@ -182,7 +159,9 @@ describe("Authenticated student application correction", () => {
   describe("GET /student-applications/correction/form", () => {
     it("returns only the current allowed values, reason, identifier and deadline", async () => {
       const id = await createCorrection();
-      const response = await form().expect(200).expect("Cache-Control", "no-store");
+      const response = await expectResponse<CorrectionForm>(form(), 200, {
+        headers: { "Cache-Control": "no-store" },
+      });
       expect(response.body).toEqual({
         correctionRequestId: id,
         reason,
@@ -195,32 +174,32 @@ describe("Authenticated student application correction", () => {
           emergencyContact: { phone: student.emergencyContact.phone.value },
         },
       });
-      await form().expect(200);
+      await expectResponse(form(), 200);
       expect((await prisma.studentApplicationCorrection.findUniqueOrThrow({ where: { id } })).completedAt).toBeNull();
     });
 
     it("rejects unauthenticated, invalid, revoked and wrong-role sessions", async () => {
       await createCorrection();
-      await request(app).get(formRoute).expect(401);
-      await form("Bearer invalid").expect(401);
-      await form(coordinatorAuthorization).expect(403);
+      await expectResponse({ method: "get", path: formRoute }, 401);
+      await expectResponse(form("Bearer invalid"), 401);
+      await expectResponse(form(coordinatorAuthorization), 403);
       const teacher = await addAccount("teacher@example.com", UserRole.TEACHER);
-      await form(bearer(teacher)).expect(403);
+      await expectResponse(form(bearer(teacher)), 403);
       tokens.revoke(authorization.slice(7));
-      await form().expect(401);
+      await expectResponse(form(), 401);
     });
 
     it("rejects a student without an open request and does not read another student's form", async () => {
       await createCorrection();
       const other = await addApplication("other@example.com");
-      await form(bearer(other.user)).query({ studentId: applicant.id.toString() }).expect(410);
+      await expectResponse({ ...form(bearer(other.user)), query: { studentId: applicant.id.toString() } }, 410);
     });
 
     it("rejects an inactive account", async () => {
       await createCorrection();
       applicant.deactivate(new Date());
       await users.save(applicant);
-      await form().expect(401);
+      await expectResponse(form(), 401);
     });
 
     it("rejects a request at expiration", async () => {
@@ -229,8 +208,8 @@ describe("Authenticated student application correction", () => {
         where: { id },
         data: { expiresAt: new Date(Date.now() - 1000) },
       });
-      await form().expect(410);
-      await submit(id).expect(410);
+      await expectResponse(form(), 410);
+      await expectResponse(submit(id), 410);
     });
   });
 
@@ -241,9 +220,9 @@ describe("Authenticated student application correction", () => {
         where: { id },
         data: { tokenHash: randomBytes(32).toString("hex"), reason: null },
       });
-      await form("Bearer legacy-token").expect(401);
-      expect((await form().expect(200)).body.reason).toBeNull();
-      await submit(id).expect(200);
+      await expectResponse(form("Bearer legacy-token"), 401);
+      expect((await expectResponse<CorrectionForm>(form(), 200)).body.reason).toBeNull();
+      await expectResponse(submit(id), 200);
       expect(
         (await prisma.studentApplicationCorrection.findUniqueOrThrow({ where: { id } })).completedAt,
       ).not.toBeNull();
@@ -251,73 +230,92 @@ describe("Authenticated student application correction", () => {
 
     it("requires all allowed fields, accepts confirmations and keeps the request open on failure", async () => {
       const id = await createCorrection();
-      await request(app).post(submitRoute).set("Authorization", authorization).send({ changes }).expect(400);
-      const incomplete = await submit(id, {
-        name: changes.name,
-        "emergencyContact.phone": changes["emergencyContact.phone"],
-      }).expect(400);
+      await expectResponse(
+        { method: "post", path: submitRoute, headers: { Authorization: authorization }, body: { changes } },
+        400,
+      );
+      const incomplete = await expectResponse<{ error: { details: { missingFields: string[] } } }>(
+        submit(id, {
+          name: changes.name,
+          "emergencyContact.phone": changes["emergencyContact.phone"],
+        }),
+        400,
+      );
       expect(incomplete.body.error.details.missingFields).toEqual(["schoolName"]);
-      await submit(id, { ...changes, "emergencyContact.name": "Outro Nome" }).expect(400);
-      await submit(id, { ...changes, name: "Ana" }).expect(400);
+      await expectResponse(submit(id, { ...changes, "emergencyContact.name": "Outro Nome" }), 400);
+      await expectResponse(submit(id, { ...changes, name: "Ana" }), 400);
       expect((await users.findById(applicant.id))?.name).toBe(applicant.name);
       expect((await prisma.studentApplicationCorrection.findUniqueOrThrow({ where: { id } })).completedAt).toBeNull();
       const approveRoute = "/student-applications/" + applicant.id + "/approve";
-      await request(app).post(approveRoute).set("Authorization", coordinatorAuthorization).expect(409);
-      await submit(id).expect(200).expect("Cache-Control", "no-store");
+      await expectResponse(
+        { method: "post", path: approveRoute, headers: { Authorization: coordinatorAuthorization } },
+        409,
+      );
+      await expectResponse(submit(id), 200, { headers: { "Cache-Control": "no-store" } });
       expect((await users.findById(applicant.id))?.name).toBe("Ana Silva");
       expect((await students.findById(applicant.id))?.toJSON()).toMatchObject({
         approvalStatus: ApprovalStatus.PENDING,
         schoolName: student.schoolName,
         emergencyContact: { ...student.emergencyContact.toJSON(), phone: "81977776666" },
       });
-      await form().expect(410);
-      await submit(id).expect(410);
-      await request(app).post(approveRoute).set("Authorization", coordinatorAuthorization).expect(200);
+      await expectResponse(form(), 410);
+      await expectResponse(submit(id), 410);
+      await expectResponse(
+        { method: "post", path: approveRoute, headers: { Authorization: coordinatorAuthorization } },
+        200,
+      );
     });
 
     it("rejects a stale form after a new request is created", async () => {
       const oldId = await createCorrection();
-      await submit(oldId).expect(200);
+      await expectResponse(submit(oldId), 200);
       const newId = await createCorrection();
       expect(newId).not.toBe(oldId);
-      const result = await submit(oldId).expect(409);
+      const result = await expectResponse<ApiError>(submit(oldId), 409);
       expect(result.body.error.code).toBe("STALE_CORRECTION_REQUEST");
-      expect((await form().expect(200)).body.correctionRequestId).toBe(newId);
+      expect((await expectResponse<CorrectionForm>(form(), 200)).body.correctionRequestId).toBe(newId);
       expect(
         (await prisma.studentApplicationCorrection.findUniqueOrThrow({ where: { id: newId } })).completedAt,
       ).toBeNull();
-      await submit(newId).expect(200);
+      await expectResponse(submit(newId), 200);
     });
 
     it("rejects attempts to submit another student's request and rejects incompatible roles", async () => {
       const id = await createCorrection();
       const other = await addApplication("other@example.com");
       const otherAuth = bearer(other.user);
-      await request(app).post(submitRoute).send({ correctionRequestId: id, changes }).expect(401);
-      await submit(id, changes, coordinatorAuthorization).expect(403);
-      await submit(id, changes, otherAuth).expect(410);
-      const second = await request(app)
-        .post("/student-applications/" + other.user.id + "/request-correction")
-        .set("Authorization", coordinatorAuthorization)
-        .send({ fields, reason })
-        .expect(201);
-      await submit(id, changes, otherAuth).expect(409);
-      await submit(second.body.correctionRequestId, changes, otherAuth).expect(200);
+      await expectResponse({ method: "post", path: submitRoute, body: { correctionRequestId: id, changes } }, 401);
+      await expectResponse(submit(id, changes, coordinatorAuthorization), 403);
+      await expectResponse(submit(id, changes, otherAuth), 410);
+      const second = await expectResponse<{ correctionRequestId: string; expiresAt: string }>(
+        {
+          method: "post",
+          path: "/student-applications/" + other.user.id + "/request-correction",
+          headers: { Authorization: coordinatorAuthorization },
+          body: { fields, reason },
+        },
+        201,
+      );
+      await expectResponse(submit(id, changes, otherAuth), 409);
+      await expectResponse(submit(second.body.correctionRequestId, changes, otherAuth), 200);
       expect((await prisma.studentApplicationCorrection.findUniqueOrThrow({ where: { id } })).completedAt).toBeNull();
     });
 
     it("denies invalid and inactive student sessions without completing the request", async () => {
       const id = await createCorrection();
-      await submit(id, changes, "Bearer invalid").expect(401);
+      await expectResponse(submit(id, changes, "Bearer invalid"), 401);
       applicant.deactivate(new Date());
       await users.save(applicant);
-      await submit(id).expect(401);
+      await expectResponse(submit(id), 401);
       expect((await prisma.studentApplicationCorrection.findUniqueOrThrow({ where: { id } })).completedAt).toBeNull();
     });
 
     it("accepts only one concurrent submission and updates records atomically", async () => {
       const id = await createCorrection();
-      const responses = await Promise.all([submit(id), submit(id, { ...changes, name: "Paula Silva" })]);
+      const responses = await Promise.all([
+        makeRequest(submit(id)),
+        makeRequest(submit(id, { ...changes, name: "Paula Silva" })),
+      ]);
       expect(responses.map((r) => r.status).sort()).toEqual([200, 410]);
       const winner = responses[0].status === 200 ? "Ana Silva" : "Paula Silva";
       expect((await users.findById(applicant.id))?.name).toBe(winner);

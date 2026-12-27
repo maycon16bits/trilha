@@ -1,41 +1,19 @@
-import { randomBytes } from "node:crypto";
-import request from "supertest";
-import { createApp } from "../../../app";
-import {
-  ACCESS_TOKEN_SIGNER,
-  CORRECTION_ACCESS,
-  CRYPTO_SERVICE,
-  INVITATION_REPOSITORY,
-  SEVEN_DAYS_IN_MS,
-  STUDENT_APPLICATION_CORRECTION_REPOSITORY,
-  STUDENT_APPLICATION_VALIDITY,
-  STUDENT_REPOSITORY,
-  USER_REPOSITORY,
-} from "../../../application/tokens";
 import { Student } from "../../../domain/identity/entities/student.entity";
 import { User } from "../../../domain/identity/entities/user.entity";
 import { ApprovalStatus, EducationLevel, SchoolSituation, UserRole } from "../../../domain/identity/enums";
 import { UniqueEntityId } from "../../../domain/shared/unique-entity-id";
-import { createPrismaClient } from "../../../infrastructure/database/prisma";
-import { PrismaInvitationRepository } from "../../../infrastructure/database/repositories/prisma-invitation.repository";
 import { PrismaStudentApplicationCorrectionRepository } from "../../../infrastructure/database/repositories/prisma-student-application-correction.repository";
 import { PrismaStudentRepository } from "../../../infrastructure/database/repositories/prisma-student.repository";
 import { PrismaUserRepository } from "../../../infrastructure/database/repositories/prisma-user.repository";
-import { CryptoService } from "../../../infrastructure/security/crypto.service";
-import { JwtAccessTokenService } from "../../../infrastructure/security/jwt-access-token.service";
-import { AuthController } from "../auth/auth.controller";
-import { StudentApplicationsController } from "./student-applications.controller";
+import { expectResponse, type ApiError } from "../../../test/make-request";
+import { crypto, prisma, tokens } from "../../../test/integration-api";
 
 describe("GET /student-applications/me", () => {
   const route = "/student-applications/me";
   const password = "Senha-segura-123";
-  const crypto = new CryptoService();
-  const tokens = new JwtAccessTokenService(randomBytes(32));
-  let prisma: ReturnType<typeof createPrismaClient>;
-  let app: ReturnType<typeof createApp>;
-  let users: PrismaUserRepository;
-  let students: PrismaStudentRepository;
-  let corrections: PrismaStudentApplicationCorrectionRepository;
+  const users = new PrismaUserRepository(prisma);
+  const students = new PrismaStudentRepository(prisma);
+  const corrections = new PrismaStudentApplicationCorrectionRepository(prisma);
   let passwordHash: string;
   let applicant: User;
   let coordinator: User;
@@ -43,28 +21,7 @@ describe("GET /student-applications/me", () => {
   let authorization: string;
 
   beforeAll(async () => {
-    const url = process.env.TEST_DATABASE_URL;
-    if (!url) throw new Error("TEST_DATABASE_URL não foi configurada");
-    prisma = createPrismaClient(url);
-    users = new PrismaUserRepository(prisma);
-    students = new PrismaStudentRepository(prisma);
-    corrections = new PrismaStudentApplicationCorrectionRepository(prisma);
     passwordHash = await crypto.hashPassword(password);
-    app = createApp({
-      prisma,
-      accessTokenVerifier: tokens,
-      controllers: [AuthController, StudentApplicationsController],
-      services: [
-        { id: ACCESS_TOKEN_SIGNER, value: tokens },
-        { id: CRYPTO_SERVICE, value: crypto },
-        { id: USER_REPOSITORY, value: users },
-        { id: STUDENT_REPOSITORY, value: students },
-        { id: INVITATION_REPOSITORY, type: PrismaInvitationRepository },
-        { id: STUDENT_APPLICATION_CORRECTION_REPOSITORY, value: corrections },
-        { id: STUDENT_APPLICATION_VALIDITY, value: SEVEN_DAYS_IN_MS },
-        { id: CORRECTION_ACCESS, value: { users, students, corrections } },
-      ],
-    });
   });
 
   async function addAccount(email: string, role = UserRole.STUDENT) {
@@ -91,24 +48,28 @@ describe("GET /student-applications/me", () => {
   }
 
   async function login(user: User) {
-    const response = await request(app).post("/auth/login").send({ email: user.email.value, password }).expect(200);
+    const response = await expectResponse<{ accessToken: string }>(
+      { method: "post", path: "/auth/login", body: { email: user.email.value, password } },
+      200,
+    );
     return "Bearer " + response.body.accessToken;
   }
 
   beforeEach(async () => {
     coordinator = await addAccount("coordinator@example.com", UserRole.COORDINATOR);
+    await prisma.staffProfile.create({ data: { userId: coordinator.id.toString() } });
     const application = await addApplication("student@example.com");
     applicant = application.user;
     student = application.profile;
     authorization = await login(applicant);
   });
 
-  afterAll(async () => {
-    await prisma?.$disconnect();
-  });
-
   function view() {
-    return request(app).get(route).set("Authorization", authorization).expect(200).expect("Cache-Control", "no-store");
+    return expectResponse<{ status: string; correction: unknown }>(
+      { method: "get", path: route, headers: { Authorization: authorization } },
+      200,
+      { headers: { "Cache-Control": "no-store" } },
+    );
   }
 
   function bearer(user: User) {
@@ -160,21 +121,25 @@ describe("GET /student-applications/me", () => {
       correction: null,
     });
     const otherSession = await login(other.user);
-    const own = await request(app)
-      .get(route)
-      .query({ studentId: student.id.toString(), userId: student.id.toString() })
-      .set("Authorization", otherSession)
-      .expect(200);
+    const own = await expectResponse<{ status: string; correction: unknown }>(
+      {
+        method: "get",
+        path: route,
+        query: { studentId: student.id.toString(), userId: student.id.toString() },
+        headers: { Authorization: otherSession },
+      },
+      200,
+    );
     expect(own.body).toEqual({
       approvalStatus: ApprovalStatus.PENDING,
       status: ApprovalStatus.PENDING,
       rejectionReason: null,
       correction: null,
     });
-    await request(app)
-      .get("/student-applications/" + student.id)
-      .set("Authorization", otherSession)
-      .expect(403);
+    await expectResponse(
+      { method: "get", path: "/student-applications/" + student.id, headers: { Authorization: otherSession } },
+      403,
+    );
   });
 
   it.each([
@@ -197,7 +162,10 @@ describe("GET /student-applications/me", () => {
     });
     expect((await students.findById(applicant.id))?.approvalStatus).toBe(ApprovalStatus.CORRECTION_REQUESTED);
     const other = await addApplication("other@example.com");
-    const result = await request(app).get(route).set("Authorization", bearer(other.user)).expect(200);
+    const result = await expectResponse<{ status: string; correction: unknown }>(
+      { method: "get", path: route, headers: { Authorization: bearer(other.user) } },
+      200,
+    );
     expect(result.body.correction).toBeNull();
   });
 
@@ -224,11 +192,15 @@ describe("GET /student-applications/me", () => {
     const applicationRoute = "/student-applications/" + student.id;
     const correctionFields = ["schoolName", "emergencyContact.phone"];
     const reason = "Confira o nome da escola e o telefone do contato.";
-    const requested = await request(app)
-      .post(applicationRoute + "/request-correction")
-      .set("Authorization", coordinatorSession)
-      .send({ fields: correctionFields, reason })
-      .expect(201);
+    const requested = await expectResponse<{ correctionRequestId: string; expiresAt: string }>(
+      {
+        method: "post",
+        path: applicationRoute + "/request-correction",
+        headers: { Authorization: coordinatorSession },
+        body: { fields: correctionFields, reason },
+      },
+      201,
+    );
 
     // O aluno entra na conta após a solicitação.
     authorization = await login(applicant);
@@ -237,10 +209,10 @@ describe("GET /student-applications/me", () => {
       correction: { fields: correctionFields, reason, completedAt: null },
     });
 
-    const form = await request(app)
-      .get("/student-applications/correction/form")
-      .set("Authorization", authorization)
-      .expect(200);
+    const form = await expectResponse<{ form: unknown; correctionRequestId: string }>(
+      { method: "get", path: "/student-applications/correction/form", headers: { Authorization: authorization } },
+      200,
+    );
     expect(form.body).toMatchObject({
       correctionRequestId: requested.body.correctionRequestId,
       fields: correctionFields,
@@ -252,22 +224,30 @@ describe("GET /student-applications/me", () => {
     });
 
     const submit = (changes: object) =>
-      request(app)
-        .post("/student-applications/correction/submit")
-        .set("Authorization", authorization)
-        .send({ correctionRequestId: form.body.correctionRequestId, changes });
+      ({
+        method: "post",
+        path: "/student-applications/correction/submit",
+        headers: { Authorization: authorization },
+        body: { correctionRequestId: form.body.correctionRequestId, changes },
+      }) as const;
     const changes = { schoolName: "Escola Estadual Recife", "emergencyContact.phone": "81977776666" };
-    await submit({ schoolName: changes.schoolName }).expect(400);
+    await expectResponse(submit({ schoolName: changes.schoolName }), 400);
     expect((await view()).body.status).toBe(ApprovalStatus.CORRECTION_REQUESTED);
-    await submit(changes).expect(200);
+    await expectResponse(submit(changes), 200);
 
     expect((await view()).body).toMatchObject({
       approvalStatus: ApprovalStatus.PENDING,
       status: ApprovalStatus.PENDING,
       correction: { completedAt: expect.any(String) },
     });
-    await request(app).get("/student-applications/correction/form").set("Authorization", authorization).expect(410);
-    const reviewed = await request(app).get(applicationRoute).set("Authorization", coordinatorSession).expect(200);
+    await expectResponse(
+      { method: "get", path: "/student-applications/correction/form", headers: { Authorization: authorization } },
+      410,
+    );
+    const reviewed = await expectResponse<{ student: unknown }>(
+      { method: "get", path: applicationRoute, headers: { Authorization: coordinatorSession } },
+      200,
+    );
     expect(reviewed.body.student).toMatchObject({
       approvalStatus: ApprovalStatus.PENDING,
       schoolName: changes.schoolName,
@@ -276,10 +256,10 @@ describe("GET /student-applications/me", () => {
   });
 
   it("rejects absent, invalid and revoked sessions", async () => {
-    await request(app).get(route).expect(401);
-    await request(app).get(route).set("Authorization", "Bearer invalid").expect(401);
-    await request(app).post("/auth/logout").set("Authorization", authorization).expect(204);
-    await request(app).get(route).set("Authorization", authorization).expect(401);
+    await expectResponse({ method: "get", path: route }, 401);
+    await expectResponse({ method: "get", path: route, headers: { Authorization: "Bearer invalid" } }, 401);
+    await expectResponse({ method: "post", path: "/auth/logout", headers: { Authorization: authorization } }, 204);
+    await expectResponse({ method: "get", path: route, headers: { Authorization: authorization } }, 401);
   });
 
   it("rejects expired sessions", async () => {
@@ -290,25 +270,28 @@ describe("GET /student-applications/me", () => {
     } finally {
       clock.mockRestore();
     }
-    await request(app).get(route).set("Authorization", expired).expect(401);
+    await expectResponse({ method: "get", path: route, headers: { Authorization: expired } }, 401);
   });
 
   it("rejects coordinator and teacher sessions before matching the dynamic studentId route", async () => {
     const teacher = await addAccount("teacher@example.com", UserRole.TEACHER);
-    await request(app).get(route).set("Authorization", bearer(coordinator)).expect(403);
-    await request(app).get(route).set("Authorization", bearer(teacher)).expect(403);
+    await expectResponse({ method: "get", path: route, headers: { Authorization: bearer(coordinator) } }, 403);
+    await expectResponse({ method: "get", path: route, headers: { Authorization: bearer(teacher) } }, 403);
   });
 
   it("rechecks the persisted account status for each request", async () => {
     applicant.deactivate(new Date());
     await users.save(applicant);
-    await request(app).get(route).set("Authorization", authorization).expect(401);
+    await expectResponse({ method: "get", path: route, headers: { Authorization: authorization } }, 401);
   });
 
   it("returns 404 for an authenticated student with no application", async () => {
     const user = await addAccount("no-profile@example.com");
     const token = await login(user);
-    const response = await request(app).get(route).set("Authorization", token).expect(404);
+    const response = await expectResponse<ApiError>(
+      { method: "get", path: route, headers: { Authorization: token } },
+      404,
+    );
     expect(response.body.error.code).toBe("STUDENT_APPLICATION_NOT_FOUND");
   });
 });
