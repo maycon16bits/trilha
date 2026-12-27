@@ -244,7 +244,7 @@ Nomes de tabela em inglês, `snake_case`; colunas em `snake_case` no banco e `ca
 
 - **Segurança:** senha com hash forte (scrypt do `node:crypto`, com os parâmetros guardados no próprio hash; D15), mensagens de login genéricas, limite de tentativas em login e nas rotas públicas do convite, validação de toda entrada, HTTPS, CORS restrito, autorização conferida nos casos de uso e não só nos controllers.
 - **Privacidade (LGPD):** dados de menores, contatos de emergência (dados de terceiros) e fotos de redação são dados pessoais. Logs sem dados pessoais, política de privacidade (informando a finalidade do contato de emergência), política de retenção e, depois da D24, consentimento do responsável. Eu não sou advogado: revisar isso com um profissional antes de publicar.
-- **Qualidade** — Testar as regras de domínio com testes unitários. Cobrir os fluxos da aplicação com testes de integração dos casos de uso e testes E2E dos endpoints. Esses testes exercitam os repositórios Prisma em PostgreSQL isolado, sem suítes próprias de repositório.
+- **Qualidade** — Concentrar a cobertura da API nos testes E2E dos controllers. Verificar validação da entrada, status HTTP, permissões, regras de negócio e persistência no PostgreSQL isolado via Prisma. Nos erros, conferir se os dados que deveriam permanecer intactos foram preservados.
 - **Operação:** backup do banco, logs estruturados, endpoint de saúde.
 
 ## 9. Decisões técnicas e premissas
@@ -260,7 +260,10 @@ Não há pasta de ADR: o projeto tem uma pessoa só, então as decisões ficam r
 | Banco e ORM | PostgreSQL 17 com Prisma 7 (adapter `pg`), migrations versionadas |
 | Injeção de dependência | `typedi` |
 | Validação | `class-validator` e `class-transformer` |
-| Testes | Jest com `ts-jest` e `supertest` |
+| Testes | Jest com `ts-jest` e Axios. Cada controller fica em `src/http/controllers/<recurso>/` com seus testes E2E. Os cenários exercitam a API por HTTP e cobrem os casos de uso e repositórios pelo fluxo completo. |
+| Banco de integração | Usar exclusivamente `trilha_test` em `127.0.0.1:5433` (`db-test`). O banco e as migrations são preparados antes da execução, fora do Jest. A suíte preserva o schema e o histórico de migrations. |
+| Ciclo dos testes de integração | Executar em série apenas os arquivos `*.integration.spec.ts` dos controllers. O Jest abre um único servidor HTTP local em porta livre antes dos arquivos. Antes de cada teste, limpa as tabelas da aplicação e isola as sessões e os limites de requisição. Ao final de todos os arquivos, encerra o servidor, limpa os dados e fecha a conexão. |
+| Cliente HTTP dos testes | `makeRequest<T>` envia a requisição com Axios e retorna `status`, `headers` e o corpo real da resposta em `body: T`. Respostas 4xx e 5xx ficam disponíveis para as asserções. |
 | Logs | `winston` |
 | Front-end | Next.js, só depois da API |
 | Estrutura de pastas | por camada (`domain`, `application`, `http`, `infrastructure`); ver CLAUDE.md |

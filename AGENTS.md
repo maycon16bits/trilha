@@ -24,7 +24,7 @@ O dono do código sou eu: desenvolvedor backend voltando a programar depois de m
 
 - Node 26 (`.nvmrc`) + TypeScript (modo `strict`), Express com `routing-controllers`.
 - PostgreSQL 17 (Docker Compose) com Prisma 7 (adapter `pg`) e migrations versionadas.
-- `typedi` (injeção de dependência), `class-validator` e `class-transformer` (validação), Jest com `ts-jest` e `supertest` (testes), `winston` (logs).
+- `typedi` (injeção de dependência), `class-validator` e `class-transformer` (validação), Jest com `ts-jest` e Axios (integração HTTP), `winston` (logs).
 - Hash de senha: scrypt do `node:crypto` (D15), com salt e parâmetros guardados no próprio hash. Política de senha: D14.
 - Ainda em aberto, a decidir nas tarefas indicadas: estratégia de autenticação (D10, T1.9). Ver `SPEC.md` §9.
 - Front-end: Next.js, só depois da API.
@@ -46,7 +46,7 @@ apps/api/
       academic/        # catálogo de disciplinas, turmas anuais e grade docente
     application/       # casos de uso (uma classe, um método execute). A criar na T1.6
     http/              # controllers, DTOs, middlewares (presentation)
-      controllers/
+      controllers/     # uma pasta por controller, com seus testes E2E
       middleware/
     infrastructure/    # config (env), database (Prisma), logger, adapters (hash, e-mail, storage)
     generated/         # client do Prisma (gerado, fora do Git)
@@ -81,7 +81,7 @@ Regras:
 ## Convenções
 
 - Nomes técnicos em inglês em todo o projeto, conforme o glossário do `SPEC.md`. Textos da interface, documentação e comentários de negócio em português.
-- Diretórios, arquivos, segmentos de rota e classes CSS em `kebab-case`, como `teacher-invitations/teacher-invitations.tsx`. Respeitar nomes reservados do framework, como `page.tsx` e o prefixo privado de `_coordinator`, e sufixos como `.use-case.integration.spec.ts`.
+- Diretórios, arquivos, segmentos de rota e classes CSS em `kebab-case`, como `teacher-invitations/teacher-invitations.tsx`. Respeitar nomes reservados do framework, como `page.tsx` e o prefixo privado de `_coordinator`, e sufixos como `.e2e.integration.spec.ts`.
 - Classes, componentes React, tipos e interfaces em `PascalCase`. Funções, métodos, variáveis e propriedades em `camelCase`. Constantes globais e valores de enum em `UPPER_SNAKE_CASE`.
 - Prisma: modelos em PascalCase singular, tabelas e colunas em `snake_case` via `@@map` e `@map`.
 - IDs em UUID. Datas de calendário (chamada, nascimento) como `DATE`, sem fuso; fuso de referência America/Recife.
@@ -106,8 +106,11 @@ Regras:
 
 ## Qualidade
 
-- Manter testes unitários das regras de domínio. Cobrir os casos de uso por integração ou pelos testes E2E dos endpoints.
-- Verificar a persistência nesses fluxos usando Prisma e PostgreSQL isolado (`db-test`). Não criar testes unitários de casos de uso, repositórios em memória ou suítes próprias de repositório.
+- Concentrar a cobertura da API nos testes E2E em `src/http/controllers/<recurso>/`, ao lado de `<recurso>.controller.ts`. Cobrir entrada, status HTTP, permissões, regras de negócio e efeitos no PostgreSQL via Prisma. Verificar também que uma falha não alterou os dados.
+- Para novos cenários, testar pela rota. Não criar suítes separadas de casos de uso ou repositórios, nem repositórios em memória.
+- O PostgreSQL de testes (`db-test`, banco `trilha_test` em `127.0.0.1:5433`) deve estar pronto, com as migrations aplicadas fora do Jest. Nunca criar ou excluir o banco, aplicar migrations ou alterar o schema no setup ou nos testes. A instância usa `tmpfs` e precisa ser preparada novamente se o contêiner parar.
+- Executar a integração em série (`--runInBand`). O Jest seleciona apenas `src/http/controllers/**/*.integration.spec.ts`. O `globalSetup` abre uma porta local livre uma vez. O `beforeEach` limpa as tabelas da aplicação antes das fixtures, preserva `_prisma_migrations` e isola sessões e limites de requisição. O `globalTeardown` encerra o servidor, faz a limpeza final e libera a conexão com o banco.
+- Usar `makeRequest<T>` de `src/test/make-request.ts` para chamar a API com Axios. O retorno contém `status`, `headers` e `body` do tipo `T`, inclusive em respostas HTTP de erro. Usar `expectResponse<T>` para verificar também o status esperado. Reutilizar o ambiente de integração sem abrir outra porta por arquivo.
 - Antes de dizer que uma tarefa terminou: rodar lint, typecheck e testes.
 
 ## Comandos
@@ -126,8 +129,8 @@ Rodar a partir da raiz do repositório, salvo indicação. Usar o Node do `.nvmr
 | Typecheck (raiz) | `npm run typecheck` |
 | Formatar | `npm run format -w apps/api` |
 | Testes sem banco | `npm test -w apps/api` |
-| Subir o PostgreSQL de testes | `docker compose up -d --wait db-test` |
-| Integração e E2E com banco | `npm run test:integration -w apps/api` |
+| Subir o PostgreSQL de testes e aplicar as migrations fora do Jest | `npm run db:test:prepare -w apps/api` |
+| Integração e E2E com o banco já preparado | `npm run test:integration -w apps/api` |
 
 Prisma (rodar dentro de `apps/api`; o Prisma encontra o `prisma7.config.ts` sozinho, não precisa de `--config`):
 

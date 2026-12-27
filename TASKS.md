@@ -32,7 +32,7 @@ Este guia acompanha as tarefas do projeto. As regras de negócio ficam em [SPEC.
 
 ### Critérios de conclusão
 
-- **Backend** — conferir as permissões no caso de uso. Testar as regras de domínio com testes unitários. Verificar os fluxos e a persistência com testes de integração dos casos de uso ou E2E, usando Prisma e PostgreSQL isolado. Cobrir os endpoints alterados com E2E e atualizar o OpenAPI.
+- **Backend** — conferir as permissões no caso de uso. Cobrir as rotas com E2E junto ao controller, usando Axios e o PostgreSQL de teste previamente migrado. Validar a entrada, o status HTTP, as regras de negócio e os efeitos no banco via Prisma. Atualizar o OpenAPI.
 - **Frontend** — integrar a interface à API e verificar carregamento, erros, estado vazio, sessão expirada e uso em celular e desktop, conforme o fluxo.
 - **Integração** — conferir o cenário esperado e a recusa de acesso por perfil indevido. Executar lint, verificação de tipos e testes aplicáveis. Registrar impedimentos antes de encerrar a tarefa.
 

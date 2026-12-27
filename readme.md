@@ -39,7 +39,7 @@ O contrato HTTP está em [docs/openapi.yaml](docs/openapi.yaml) e é servido pel
 | ORM | Prisma 7 (adapter `pg`), migrations versionadas |
 | Injeção de dependência | `typedi` |
 | Validação | `class-validator` + `class-transformer` |
-| Testes | Jest + `ts-jest` + `supertest` |
+| Testes | Jest + `ts-jest` + Axios na integração HTTP |
 | Logs | `winston` |
 | Front-end (futuro) | Next.js |
 
@@ -161,7 +161,7 @@ Executar a partir da raiz do repositório.
 | Typecheck | `npm run typecheck` |
 | Formatar | `npm run format -w apps/api` |
 | Testes sem banco | `npm test -w apps/api` |
-| Subir o PostgreSQL de testes | `docker compose up -d --wait db-test` |
+| Subir o PostgreSQL de testes e aplicar as migrations | `npm run db:test:prepare -w apps/api` |
 | Integração e E2E com banco | `npm run test:integration -w apps/api` |
 
 ### Cadastrar um coordenador
@@ -213,14 +213,21 @@ Os testes sem banco cobrem o domínio, os serviços de segurança e a camada HTT
 npm test -w apps/api
 ```
 
-Os testes de integração dos casos de uso e os E2E dos endpoints verificam a persistência com Prisma e PostgreSQL. Os cenários de consulta, aprovação e rejeição de candidaturas fazem parte dessa suíte.
+Os testes E2E usam Axios para acessar a API por HTTP e Prisma para conferir os dados salvos. O Jest precisa encontrar o banco `trilha_test` preparado. Use essa instância apenas para dados descartáveis.
+
+Na raiz do projeto, suba o serviço e aplique as migrations antes da primeira execução. Repita a preparação quando houver novas migrations ou se o contêiner parar, pois o `db-test` usa `tmpfs`.
 
 ```bash
-docker compose up -d --wait db-test
+npm run db:test:prepare -w apps/api
+```
+
+Com o banco pronto, rode a suíte a partir da raiz.
+
+```bash
 npm run test:integration -w apps/api
 ```
 
-O Jest executa os arquivos `*.integration.spec.ts` em série. O [setup de integração](apps/api/src/test/setup-sql-tests.cjs) configura a conexão com `127.0.0.1:5433`, recria o banco `trilha_test` e aplica as migrations antes de cada suíte. Ele limpa as tabelas entre os testes e apaga o banco ao final de cada suíte. Use essa instância apenas para dados descartáveis.
+O [setup de integração](apps/api/src/test/setup-sql-tests.cjs) abre um servidor HTTP em uma porta local livre. O Jest seleciona apenas `src/http/controllers/**/*.integration.spec.ts`, executa os arquivos em série e limpa as tabelas da aplicação antes de cada teste. Ao terminar, encerra o servidor, faz a limpeza final e fecha a conexão. O schema e a tabela `_prisma_migrations` são preservados.
 
 ## Documentação do projeto
 
