@@ -1,61 +1,11 @@
-import { randomBytes } from "node:crypto";
-import request from "supertest";
-import { createApp } from "../../../app";
-import {
-  CRYPTO_SERVICE,
-  INVITATION_REPOSITORY,
-  INVITATION_TOKEN_CIPHER,
-  INVITATION_VALIDITY,
-  SEVEN_DAYS_IN_MS,
-  STAFF_PROFILE_REPOSITORY,
-  STUDENT_REGISTRATION_REPOSITORY,
-  USER_REPOSITORY,
-} from "../../../application/tokens";
 import { UserRole } from "../../../domain/identity/enums";
-import { createPrismaClient } from "../../../infrastructure/database/prisma";
-import { PrismaInvitationRepository } from "../../../infrastructure/database/repositories/prisma-invitation.repository";
-import { PrismaStaffProfileRepository } from "../../../infrastructure/database/repositories/prisma-staff-profile.repository";
-import { PrismaStudentRegistrationRepository } from "../../../infrastructure/database/repositories/prisma-student-registration.repository";
-import { PrismaUserRepository } from "../../../infrastructure/database/repositories/prisma-user.repository";
-import { CryptoService } from "../../../infrastructure/security/crypto.service";
-import { InvitationTokenCipherService } from "../../../infrastructure/security/invitation-token-cipher.service";
-import { JwtAccessTokenService } from "../../../infrastructure/security/jwt-access-token.service";
-import { InvitationsController } from "./invitations.controller";
+import { bearerHeaders, expectResponse, type ApiError, type IssuedInvitation } from "../../../test/make-request";
+import { prisma, tokens } from "../../../test/integration-api";
 
 describe("POST /invitations/contacts (Prisma)", () => {
   const route = "/invitations/contacts";
   const contacts = { email: "aluno@example.com", phone: "81988888888" };
   const invalid = { error: { code: "INVALID_INVITATION", message: "Convite inválido" } };
-  const tokens = new JwtAccessTokenService(randomBytes(32));
-  const cipher = new InvitationTokenCipherService("test", new Map([["test", randomBytes(32)]]));
-  let prisma: ReturnType<typeof createPrismaClient>;
-  let app: ReturnType<typeof createApp>;
-
-  beforeAll(() => {
-    if (!process.env.TEST_DATABASE_URL) throw new Error("TEST_DATABASE_URL não foi configurada");
-    prisma = createPrismaClient(process.env.TEST_DATABASE_URL);
-  });
-
-  beforeEach(() => {
-    app = createApp({
-      prisma,
-      accessTokenVerifier: tokens,
-      controllers: [InvitationsController],
-      services: [
-        { id: USER_REPOSITORY, type: PrismaUserRepository },
-        { id: INVITATION_REPOSITORY, type: PrismaInvitationRepository },
-        { id: STAFF_PROFILE_REPOSITORY, type: PrismaStaffProfileRepository },
-        { id: STUDENT_REGISTRATION_REPOSITORY, type: PrismaStudentRegistrationRepository },
-        { id: CRYPTO_SERVICE, type: CryptoService },
-        { id: INVITATION_TOKEN_CIPHER, value: cipher },
-        { id: INVITATION_VALIDITY, value: SEVEN_DAYS_IN_MS },
-      ],
-    });
-  });
-
-  afterAll(async () => {
-    await prisma?.$disconnect();
-  });
 
   async function createInvitation() {
     const coordinator = await prisma.user.create({
@@ -69,18 +19,22 @@ describe("POST /invitations/contacts (Prisma)", () => {
       },
     });
     const jwt = tokens.sign({ sub: coordinator.id, role: UserRole.COORDINATOR });
-    const { body } = await request(app).post("/invitations").auth(jwt, { type: "bearer" }).send(contacts).expect(201);
-    return { id: body.invitationId as string, token: body.token as string };
+    const { body } = await expectResponse<IssuedInvitation>(
+      { method: "post", path: "/invitations", headers: bearerHeaders(jwt), body: contacts },
+      201,
+    );
+    return { id: body.invitationId, token: body.token };
   }
 
   function lookup(token: string) {
-    return request(app).post(route).send({ token });
+    return { method: "post", path: route, body: { token } } as const;
   }
 
   function accept(token: string) {
-    return request(app)
-      .post("/invitations/accept")
-      .send({
+    return {
+      method: "post",
+      path: "/invitations/accept",
+      body: {
         token,
         name: "Maria Silva",
         password: "senha1234",
@@ -90,28 +44,29 @@ describe("POST /invitations/contacts (Prisma)", () => {
         schoolSituation: "STUDYING",
         schoolType: "PUBLIC",
         emergencyContact: { name: "Joana Silva", relationship: "mãe", phone: "81988887777", isGuardian: true },
-      });
+      },
+    } as const;
   }
 
   it("preserves the invitation across two lookups and hides contacts after acceptance", async () => {
     const { id, token } = await createInvitation();
     const before = await prisma.invitation.findUniqueOrThrow({ where: { id } });
-    await lookup(token).expect(200, contacts).expect("Cache-Control", "no-store");
-    await lookup(token).expect(200, contacts);
+    await expectResponse(lookup(token), 200, { body: contacts, headers: { "Cache-Control": "no-store" } });
+    await expectResponse(lookup(token), 200, { body: contacts });
     expect(await prisma.invitation.findUniqueOrThrow({ where: { id } })).toEqual(before);
     expect(await prisma.user.count({ where: { email: contacts.email } })).toBe(0);
 
-    const { body } = await accept(token).expect(201);
+    const { body } = await expectResponse<{ userId: string }>(accept(token), 201);
     expect(await prisma.invitation.findUniqueOrThrow({ where: { id } })).toMatchObject({
       usedAt: expect.any(Date),
       userId: body.userId,
     });
-    await lookup(token).expect(400, invalid);
+    await expectResponse(lookup(token), 400, { body: invalid });
   });
 
   it("does not disclose an open invitation for an unknown token", async () => {
     const { token } = await createInvitation();
-    await lookup(token + "x").expect(400, invalid);
+    await expectResponse(lookup(token + "x"), 400, { body: invalid });
   });
 
   it.each([
@@ -121,33 +76,31 @@ describe("POST /invitations/contacts (Prisma)", () => {
   ] as const)("does not reveal or change a %s invitation", async (_state, changes) => {
     const { id, token } = await createInvitation();
     const before = await prisma.invitation.update({ where: { id }, data: changes() });
-    await lookup(token).expect(400, invalid);
+    await expectResponse(lookup(token), 400, { body: invalid });
     expect(await prisma.invitation.findUniqueOrThrow({ where: { id } })).toEqual(before);
   });
 
   it.each([{}, { token: "" }, { token: "   " }, { token: 123 }, { token: null }])(
     "rejects invalid input %j",
     async (body) => {
-      const response = await request(app).post(route).send(body).expect(400);
+      const response = await expectResponse<ApiError>({ method: "post", path: route, body }, 400);
       expect(response.body.error.code).toBe("VALIDATION_ERROR");
     },
   );
 
   it("rejects extra fields without echoing their values or the valid token", async () => {
     const { token } = await createInvitation();
-    const response = await request(app)
-      .post(route)
-      .send({ token, ...contacts })
-      .expect(400);
+    const response = await expectResponse<ApiError>({ method: "post", path: route, body: { token, ...contacts } }, 400);
     expect(response.body.error.code).toBe("VALIDATION_ERROR");
-    for (const value of [token, contacts.email, contacts.phone]) expect(response.text).not.toContain(value);
+    for (const value of [token, contacts.email, contacts.phone])
+      expect(JSON.stringify(response.body)).not.toContain(value);
   });
 
   it("limits lookups to 20 per IP per minute without blocking acceptance", async () => {
     const { token } = await createInvitation();
-    for (let i = 0; i < 20; i++) await lookup(token).expect(200, contacts);
-    const response = await lookup(token).expect(429).expect("Retry-After", /\d+/);
+    for (let i = 0; i < 20; i++) await expectResponse(lookup(token), 200, { body: contacts });
+    const response = await expectResponse<ApiError>(lookup(token), 429, { headers: { "Retry-After": /\d+/ } });
     expect(response.body.error.code).toBe("RATE_LIMITED");
-    await accept(token).expect(201);
+    await expectResponse(accept(token), 201);
   });
 });

@@ -1,33 +1,13 @@
-import { randomBytes } from "node:crypto";
-import request from "supertest";
-import { createApp } from "../../../app";
-import { InvitationIssuer } from "../../../application/identity/invitations/invitation-issuer";
-import {
-  CreateStudentInvitationUseCase,
-  AcceptStudentInvitationUseCase,
-  GetStudentInvitationContactsUseCase,
-  ViewStudentInvitationUseCase,
-  ReissueStudentInvitationUseCase,
-  RevokeStudentInvitationUseCase,
-} from "../../../application/identity/student";
 import { Invitation, User } from "../../../domain/identity/entities";
 import { UserRole } from "../../../domain/identity/enums";
 import { Email, Phone } from "../../../domain/identity/value-objects";
 import { UniqueEntityId } from "../../../domain/shared/unique-entity-id";
-import { createPrismaClient } from "../../../infrastructure/database/prisma";
 import { PrismaInvitationRepository } from "../../../infrastructure/database/repositories/prisma-invitation.repository";
-import { PrismaStaffProfileRepository } from "../../../infrastructure/database/repositories/prisma-staff-profile.repository";
-import { PrismaStudentRegistrationRepository } from "../../../infrastructure/database/repositories/prisma-student-registration.repository";
 import { PrismaUserRepository } from "../../../infrastructure/database/repositories/prisma-user.repository";
-import { CryptoService } from "../../../infrastructure/security/crypto.service";
-import { InvitationTokenCipherService } from "../../../infrastructure/security/invitation-token-cipher.service";
-import { JwtAccessTokenService } from "../../../infrastructure/security/jwt-access-token.service";
-import { InvitationsController } from "./invitations.controller";
+import { bearerHeaders, expectResponse, makeRequest, type IssuedInvitation } from "../../../test/make-request";
+import { crypto, prisma, reloadApp, tokens } from "../../../test/integration-api";
 
 describe("Invitation recovery and reissue (Prisma)", () => {
-  const crypto = new CryptoService();
-  const cipher = new InvitationTokenCipherService("test", new Map([["test", randomBytes(32)]]));
-  const tokens = new JwtAccessTokenService(randomBytes(32));
   const email = "aluno@example.com";
   const phone = "81988888888";
   const form = {
@@ -40,55 +20,8 @@ describe("Invitation recovery and reissue (Prisma)", () => {
     schoolType: "PUBLIC",
     emergencyContact: { name: "Joana Silva", relationship: "mãe", phone: "81988887777", isGuardian: true },
   };
-  let prisma: ReturnType<typeof createPrismaClient>;
-  let users: PrismaUserRepository;
-  let invitations: PrismaInvitationRepository;
-  let app: ReturnType<typeof createApp>;
-
-  function makeApp() {
-    const staff = new PrismaStaffProfileRepository(prisma);
-    const issuer = new InvitationIssuer(users, staff, invitations, crypto, cipher);
-    return createApp({
-      prisma,
-      accessTokenVerifier: tokens,
-      controllers: [InvitationsController],
-      services: [
-        { id: RevokeStudentInvitationUseCase, value: null },
-        { id: GetStudentInvitationContactsUseCase, value: null },
-        {
-          id: CreateStudentInvitationUseCase,
-          value: new CreateStudentInvitationUseCase(issuer),
-        },
-        {
-          id: AcceptStudentInvitationUseCase,
-          value: new AcceptStudentInvitationUseCase(
-            invitations,
-            crypto,
-            users,
-            new PrismaStudentRegistrationRepository(prisma),
-          ),
-        },
-        {
-          id: ViewStudentInvitationUseCase,
-          value: new ViewStudentInvitationUseCase(users, invitations, cipher, crypto),
-        },
-        {
-          id: ReissueStudentInvitationUseCase,
-          value: new ReissueStudentInvitationUseCase(issuer),
-        },
-      ],
-    });
-  }
-  beforeAll(() => {
-    if (!process.env.TEST_DATABASE_URL) throw new Error("TEST_DATABASE_URL não foi configurada");
-    prisma = createPrismaClient(process.env.TEST_DATABASE_URL);
-    users = new PrismaUserRepository(prisma);
-    invitations = new PrismaInvitationRepository(prisma);
-    app = makeApp();
-  });
-  afterAll(async () => {
-    await prisma?.$disconnect();
-  });
+  const users = new PrismaUserRepository(prisma);
+  const invitations = new PrismaInvitationRepository(prisma);
 
   async function actor(role = UserRole.COORDINATOR, inactive = false) {
     const user = User.create(
@@ -121,23 +54,21 @@ describe("Invitation recovery and reissue (Prisma)", () => {
 
   it("returns the same link across app instances, then hides it after acceptance", async () => {
     const { jwt } = await actor();
-    const created = await request(app)
-      .post("/invitations")
-      .auth(jwt, { type: "bearer" })
-      .send({ email, phone })
-      .expect(201);
+    const created = await expectResponse<IssuedInvitation>(
+      { method: "post", path: "/invitations", headers: bearerHeaders(jwt), body: { email, phone } },
+      201,
+    );
     const { invitationId, token, expiresAt } = created.body;
     const row = await prisma.invitation.findUniqueOrThrow({ where: { id: invitationId } });
     expect(row.tokenHash).toBe(crypto.hashToken(token));
     expect(row.encryptedToken).not.toBeNull();
     expect(row.encryptedToken).not.toBe(token);
     const route = `/invitations/${invitationId}`;
-    const first = await request(app)
-      .get(route)
-      .auth(jwt, { type: "bearer" })
-      .expect(200)
-      .expect("Cache-Control", "no-store");
-    const second = await request(makeApp()).get(route).auth(jwt, { type: "bearer" }).expect(200);
+    const first = await expectResponse({ method: "get", path: route, headers: bearerHeaders(jwt) }, 200, {
+      headers: { "Cache-Control": "no-store" },
+    });
+    reloadApp();
+    const second = await expectResponse({ method: "get", path: route, headers: bearerHeaders(jwt) }, 200);
     expect(first.body).toMatchObject({
       invitationId,
       email,
@@ -149,15 +80,9 @@ describe("Invitation recovery and reissue (Prisma)", () => {
     });
     expect(second.body).toEqual(first.body);
     expect(first.body).not.toHaveProperty("encryptedToken");
-    await request(app)
-      .post(route + "/reissue")
-      .auth(jwt, { type: "bearer" })
-      .expect(409);
-    await request(app)
-      .post("/invitations/accept")
-      .send({ ...form, token })
-      .expect(201);
-    const closed = await request(app).get(route).auth(jwt, { type: "bearer" }).expect(200);
+    await expectResponse({ method: "post", path: route + "/reissue", headers: bearerHeaders(jwt) }, 409);
+    await expectResponse({ method: "post", path: "/invitations/accept", body: { ...form, token } }, 201);
+    const closed = await expectResponse({ method: "get", path: route, headers: bearerHeaders(jwt) }, 200);
     expect(closed.body).toMatchObject({ status: "USED", token: null, linkStatus: "CLOSED" });
     expect((await prisma.invitation.findUniqueOrThrow({ where: { id: invitationId } })).encryptedToken).toBeNull();
   });
@@ -165,41 +90,35 @@ describe("Invitation recovery and reissue (Prisma)", () => {
   it("reissues a hash-only invitation and invalidates its original token", async () => {
     const { user, jwt } = await actor();
     const { route, token, invitation } = await seed(user);
-    const lookup = await request(app).get(route).auth(jwt, { type: "bearer" }).expect(200);
+    const lookup = await expectResponse({ method: "get", path: route, headers: bearerHeaders(jwt) }, 200);
     expect(lookup.body).toMatchObject({ linkStatus: "UNRECOVERABLE", token: null });
     expect(await prisma.invitation.count()).toBe(1);
-    const replacement = await request(app)
-      .post(route + "/reissue")
-      .auth(jwt, { type: "bearer" })
-      .expect(201)
-      .expect("Cache-Control", "no-store");
+    const replacement = await expectResponse<IssuedInvitation>(
+      { method: "post", path: route + "/reissue", headers: bearerHeaders(jwt) },
+      201,
+      { headers: { "Cache-Control": "no-store" } },
+    );
     expect(replacement.body.token).not.toBe(token);
     expect((await invitations.findById(invitation.id))?.revokedAt).not.toBeNull();
     expect(await prisma.invitation.count({ where: { email, revokedAt: null, usedAt: null } })).toBe(1);
-    await request(app)
-      .post("/invitations/accept")
-      .send({ ...form, token })
-      .expect(410);
-    const recovered = await request(app)
-      .get(`/invitations/${replacement.body.invitationId}`)
-      .auth(jwt, { type: "bearer" })
-      .expect(200);
+    await expectResponse({ method: "post", path: "/invitations/accept", body: { ...form, token } }, 410);
+    const recovered = await expectResponse(
+      { method: "get", path: `/invitations/${replacement.body.invitationId}`, headers: bearerHeaders(jwt) },
+      200,
+    );
     expect(recovered.body).toMatchObject({ email, phone, token: replacement.body.token });
-    await request(app)
-      .post("/invitations/accept")
-      .send({ ...form, token: replacement.body.token })
-      .expect(201);
+    await expectResponse(
+      { method: "post", path: "/invitations/accept", body: { ...form, token: replacement.body.token } },
+      201,
+    );
   });
 
   it.each(["expired", "revoked"] as const)("does not recover or reissue %s invitations", async (state) => {
     const { user, jwt } = await actor();
     const { route } = await seed(user, state);
-    const result = await request(app).get(route).auth(jwt, { type: "bearer" }).expect(200);
+    const result = await expectResponse({ method: "get", path: route, headers: bearerHeaders(jwt) }, 200);
     expect(result.body).toMatchObject({ status: state.toUpperCase(), token: null, linkStatus: "CLOSED" });
-    await request(app)
-      .post(route + "/reissue")
-      .auth(jwt, { type: "bearer" })
-      .expect(410);
+    await expectResponse({ method: "post", path: route + "/reissue", headers: bearerHeaders(jwt) }, 410);
   });
   it("rejects unauthenticated, non-coordinator, inactive and unknown-id requests", async () => {
     const { user, jwt } = await actor();
@@ -210,11 +129,14 @@ describe("Invitation recovery and reissue (Prisma)", () => {
       ["get", route],
       ["post", route + "/reissue"],
     ] as const) {
-      await request(app)[method](path).expect(401);
-      await request(app)[method](path).auth(student.jwt, { type: "bearer" }).expect(403);
-      await request(app)[method](path).auth(inactive.jwt, { type: "bearer" }).expect(401);
+      await expectResponse({ method, path }, 401);
+      await expectResponse({ method, path, headers: bearerHeaders(student.jwt) }, 403);
+      await expectResponse({ method, path, headers: bearerHeaders(inactive.jwt) }, 401);
     }
-    await request(app).get(`/invitations/${new UniqueEntityId().toString()}`).auth(jwt, { type: "bearer" }).expect(404);
+    await expectResponse(
+      { method: "get", path: `/invitations/${new UniqueEntityId().toString()}`, headers: bearerHeaders(jwt) },
+      404,
+    );
   });
   it("rolls back replacement when insertion fails and permits only one concurrent reissue", async () => {
     const { user, jwt } = await actor();
@@ -235,12 +157,8 @@ describe("Invitation recovery and reissue (Prisma)", () => {
     await expect(invitations.replace(previous, duplicate)).rejects.toMatchObject({ code: "INVITATION_ALREADY_EXISTS" });
     expect((await invitations.findById(invitation.id))?.revokedAt).toBeNull();
     const results = await Promise.all([
-      request(app)
-        .post(route + "/reissue")
-        .auth(jwt, { type: "bearer" }),
-      request(app)
-        .post(route + "/reissue")
-        .auth(jwt, { type: "bearer" }),
+      makeRequest({ method: "post", path: route + "/reissue", headers: bearerHeaders(jwt) } as const),
+      makeRequest({ method: "post", path: route + "/reissue", headers: bearerHeaders(jwt) } as const),
     ]);
     expect(results.filter((r) => r.status === 201)).toHaveLength(1);
     expect([409, 410]).toContain(results.find((r) => r.status !== 201)?.status);

@@ -1,23 +1,11 @@
-import {
-  CreateStudentInvitationUseCase,
-  AcceptStudentInvitationUseCase,
-  GetStudentInvitationContactsUseCase,
-  ViewStudentInvitationUseCase,
-  ReissueStudentInvitationUseCase,
-  RevokeStudentInvitationUseCase,
-} from "../../../application/identity/student";
-import { InvitationsController } from "./invitations.controller";
-import request from "supertest";
-import { createApp } from "../../../app";
 import { Invitation } from "../../../domain/identity/entities/invitation.entity";
 import { User } from "../../../domain/identity/entities/user.entity";
 import { UserRole } from "../../../domain/identity/enums";
 import { Email, Phone } from "../../../domain/identity/value-objects";
-import { createPrismaClient } from "../../../infrastructure/database/prisma";
 import { PrismaInvitationRepository } from "../../../infrastructure/database/repositories/prisma-invitation.repository";
-import { PrismaStudentRegistrationRepository } from "../../../infrastructure/database/repositories/prisma-student-registration.repository";
 import { PrismaUserRepository } from "../../../infrastructure/database/repositories/prisma-user.repository";
-import { CryptoService } from "../../../infrastructure/security/crypto.service";
+import { expectResponse, type ApiError } from "../../../test/make-request";
+import { crypto, prisma } from "../../../test/integration-api";
 
 describe("POST /invitations/accept", () => {
   const route = "/invitations/accept";
@@ -33,44 +21,8 @@ describe("POST /invitations/accept", () => {
     schoolType: "PUBLIC",
     emergencyContact: { name: "Joana Silva", relationship: "mãe", phone: "81988887777", isGuardian: true },
   };
-  const crypto = new CryptoService();
-  let prisma: ReturnType<typeof createPrismaClient>;
-  let app: ReturnType<typeof createApp>;
-  let users: PrismaUserRepository;
-  let invitations: PrismaInvitationRepository;
-
-  beforeAll(() => {
-    const databaseUrl = process.env.TEST_DATABASE_URL;
-    if (!databaseUrl) throw new Error("TEST_DATABASE_URL não foi configurada");
-
-    prisma = createPrismaClient(databaseUrl);
-    users = new PrismaUserRepository(prisma);
-    invitations = new PrismaInvitationRepository(prisma);
-    app = createApp({
-      prisma,
-      controllers: [InvitationsController],
-      services: [
-        { id: ViewStudentInvitationUseCase, value: null },
-        { id: ReissueStudentInvitationUseCase, value: null },
-        { id: RevokeStudentInvitationUseCase, value: null },
-        { id: GetStudentInvitationContactsUseCase, value: null },
-        {
-          id: AcceptStudentInvitationUseCase,
-          value: new AcceptStudentInvitationUseCase(
-            invitations,
-            crypto,
-            users,
-            new PrismaStudentRegistrationRepository(prisma),
-          ),
-        },
-        { id: CreateStudentInvitationUseCase, value: null },
-      ],
-    });
-  });
-
-  afterAll(async () => {
-    await prisma?.$disconnect();
-  });
+  const users = new PrismaUserRepository(prisma);
+  const invitations = new PrismaInvitationRepository(prisma);
 
   async function seedInvitation(state: "open" | "expired" | "revoked" = "open") {
     const now = new Date();
@@ -102,11 +54,11 @@ describe("POST /invitations/accept", () => {
 
   it("accepts a valid invitation without a JWT and rejects reuse", async () => {
     const { token, invitation } = await seedInvitation();
-    const response = await request(app)
-      .post(route)
-      .send({ ...form, token })
-      .expect(201)
-      .expect("Cache-Control", "no-store");
+    const response = await expectResponse<{ userId: string }>(
+      { method: "post", path: route, body: { ...form, token } },
+      201,
+      { headers: { "Cache-Control": "no-store" } },
+    );
 
     const { userId } = response.body;
     expect(response.body).toEqual({ userId: expect.any(String), approvalStatus: "PENDING" });
@@ -128,10 +80,7 @@ describe("POST /invitations/accept", () => {
     });
     expect(await crypto.verifyPassword(form.password, account.passwordHash)).toBe(true);
 
-    const repeated = await request(app)
-      .post(route)
-      .send({ ...form, token })
-      .expect(409);
+    const repeated = await expectResponse<ApiError>({ method: "post", path: route, body: { ...form, token } }, 409);
     expect(repeated.body.error.code).toBe("INVITATION_ALREADY_USED");
     await expect(prisma.user.count({ where: { email } })).resolves.toBe(1);
   });
@@ -143,10 +92,10 @@ describe("POST /invitations/accept", () => {
   ])("rejects invalid request fields %j without consuming the invitation", async (invalidFields) => {
     const { token, invitation } = await seedInvitation();
 
-    const response = await request(app)
-      .post(route)
-      .send({ ...form, token, ...invalidFields })
-      .expect(400);
+    const response = await expectResponse<ApiError>(
+      { method: "post", path: route, body: { ...form, token, ...invalidFields } },
+      400,
+    );
 
     expect(response.body.error.code).toBe("VALIDATION_ERROR");
     await expect(prisma.user.count({ where: { email } })).resolves.toBe(0);
@@ -159,20 +108,17 @@ describe("POST /invitations/accept", () => {
   ] as const)("rejects an %s invitation", async (state, code) => {
     const { token } = await seedInvitation(state);
 
-    const response = await request(app)
-      .post(route)
-      .send({ ...form, token })
-      .expect(410);
+    const response = await expectResponse<ApiError>({ method: "post", path: route, body: { ...form, token } }, 410);
 
     expect(response.body.error.code).toBe(code);
     await expect(prisma.user.count({ where: { email } })).resolves.toBe(0);
   });
 
   it("rejects an unknown token", async () => {
-    const response = await request(app)
-      .post(route)
-      .send({ ...form, token: crypto.generateToken() })
-      .expect(400);
+    const response = await expectResponse<ApiError>(
+      { method: "post", path: route, body: { ...form, token: crypto.generateToken() } },
+      400,
+    );
 
     expect(response.body.error.code).toBe("INVALID_INVITATION");
   });
